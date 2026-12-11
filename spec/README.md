@@ -21,5 +21,9 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`vault.md`](vault.md): Handoff Protocol, the guarded trading vault, its
+  share token, Settings and threat model.
+- [`order-book.md`](order-book.md): the two-way order book, the venue the vault trades on.
+- [`decisions.md`](decisions.md): design decisions and why they were made.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project.
