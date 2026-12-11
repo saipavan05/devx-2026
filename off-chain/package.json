@@ -31,12 +31,13 @@
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
     "pretest": "npm run bundle-blueprint",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --no-file-parallelism"
   },
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
-    "dotenv": "^16.4.0"
+    "dotenv": "^16.4.0",
+    "@noble/hashes": "1.8.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
