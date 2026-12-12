@@ -96,6 +96,9 @@ export type Limits = {
   maxLegLovelace: bigint;
   maxLegToken: bigint;
   maxBatcherFee: bigint;
+  /** How far a leg's limit may sit from the pool's output for its size. */
+  maxPriceDeviationBps: bigint;
+  maxLegsPerWindow: bigint;
   maxWindowMs: bigint;
   withdrawWindowMs: bigint;
   periodMs: bigint;

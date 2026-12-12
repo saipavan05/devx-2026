@@ -17,14 +17,21 @@ pub type AssetClass {
 /// An approved DEX order venue. `rule` pins the order datum's structure.
 pub type Venue {
   /// `lp_asset` names the ADA/tUSD pool: the only datum field that says which
-  /// assets the order trades.
+  /// assets the order trades. The pool UTxO holds the `MSP` NFT of the same
+  /// policy.
   MinswapV2 { rule: DataCheck, lp_asset: AssetClass }
   /// The swap module and the exact list of other constraint modules a leg's
-  /// order must carry (their params are not covered by `rule`).
+  /// order must carry (their params are not covered by `rule`). The pool is
+  /// the UTxO holding `pool_nft`; its constant-sum curve is not in its datum,
+  /// so the price (tUSD per lovelace) and fee are given here.
   Sundae {
     rule: DataCheck,
     swap_module: ByteArray,
     other_constraints: List<(ByteArray, Data)>,
+    pool_nft: AssetClass,
+    price_num: Int,
+    price_den: Int,
+    fee_bps: Int,
   }
 }
 
@@ -40,13 +47,16 @@ pub type VaultSettings {
   max_leg_lovelace: Int,
   max_leg_token: Int,
   max_batcher_fee: Int,
+  /// How far a leg's limit may lie from what the pool pays for its size.
+  max_price_deviation_bps: Int,
+  max_legs_per_window: Int,
   max_window_ms: Int,
   withdraw_window_ms: Int,
   period_ms: Int,
   max_loss_per_period: Int,
   deposit_cap: Int,
+  min_deposit_lovelace: Int,
   mgmt_fee_bps: Int,
-  perf_fee_bps: Int,
   fee_recipient: Address,
 }
 
@@ -55,7 +65,8 @@ pub type VaultSettingsDatum {
   settings: VaultSettings,
 }
 
-/// An open window. `price_num / price_den` is tUSD per lovelace.
+/// An open window. `price_num / price_den` is the pool price at Open, tUSD per
+/// lovelace.
 pub type Window {
   start_lovelace: Int,
   start_token: Int,
@@ -74,7 +85,6 @@ pub type VaultState {
   period_loss: Int,
   halted_until: Int,
   trade_after: Int,
-  hwm: Int,
   last_fee_time: Int,
 }
 

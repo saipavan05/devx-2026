@@ -9,7 +9,7 @@ import {
   YaciProvider,
 } from "@meshsdk/core";
 import type { GiftCardProvider } from "../contract.js";
-import { type HandoffContext, HandoffVault, VaultSettingsInstance } from "../handoff.js";
+import { type HandoffContext, HandoffVault, type ScriptRefs, VaultSettingsInstance } from "../handoff.js";
 import { resolveNetwork } from "../node.js";
 import type { SettingsDeployment } from "../settings.js";
 import type { VaultParams } from "../vault.js";
@@ -28,6 +28,8 @@ export const DEFAULT_LIMITS: Limits = {
   maxLegLovelace: 40n * ADA,
   maxLegToken: 20n * ADA,
   maxBatcherFee: 3n * ADA,
+  maxPriceDeviationBps: 300n,
+  maxLegsPerWindow: 2n,
   maxWindowMs: 30n * 60_000n,
   withdrawWindowMs: 10n * 60_000n,
   periodMs: 24n * 3_600_000n,
@@ -104,6 +106,8 @@ export class ChainVaultSource implements VaultSource {
         maxLegLovelace: limits.maxLegLovelace,
         maxLegToken: limits.maxLegToken,
         maxBatcherFee: limits.maxBatcherFee,
+        maxPriceDeviationBps: limits.maxPriceDeviationBps,
+        maxLegsPerWindow: limits.maxLegsPerWindow,
         maxWindowMs: limits.maxWindowMs,
         withdrawWindowMs: limits.withdrawWindowMs,
         periodMs: limits.periodMs,
@@ -135,8 +139,8 @@ export async function chainFromEnv(env = process.env): Promise<Chain> {
   return { provider: koios, network: "preprod", networkId: 0, devnet: false };
 }
 
-/** What AGENT_VAULT_PARAMS (a JSON file) names: the Settings deployment and the vault's parameters. */
-export type VaultIdentity = { settings: SettingsDeployment; vault: VaultParams };
+/** What AGENT_VAULT_PARAMS (a JSON file) names: the Settings deployment, the vault's parameters and its reference scripts. */
+export type VaultIdentity = { settings: SettingsDeployment; vault: VaultParams; scriptRefs?: ScriptRefs };
 
 /**
  * The vault the agent works on. `wallet` pays and signs; a read-only run

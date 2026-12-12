@@ -44,6 +44,7 @@ async function main() {
     // Dry-run needs no wallet; a live run does.
     const wallet = dryRun ? undefined : await walletFromEnv(chain);
     const v = openVault(chain, id, wallet);
+    if (id.scriptRefs) await v.useScriptRefs(id.scriptRefs);
     vault = new ChainVaultSource(v);
     if (wallet) {
       const keyHash = ChainExecutor.keyHashOf(await wallet.getChangeAddress());

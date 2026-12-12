@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { deserializeAddress, MeshWallet, type UTxO } from "@meshsdk/core";
 import { parse as parseEnv } from "dotenv";
 import type { Chain } from "./config.js";
-import type { BookFill, HandoffVault, LegSpend, MinswapLegSpec } from "../handoff.js";
+import { type SundaeDeployment, SUNDAE_PREPROD, sundaeCancelSpend, sundaeLeg } from "../dex/sundae.js";
+import type { BookFill, HandoffVault, LegSpec, LegSpend } from "../handoff.js";
 import type { AssetClass } from "../vault.js";
 import type { Decision, Fill, Leg, OutRef } from "./types.js";
 
@@ -13,11 +14,22 @@ export interface Executor {
 }
 
 /** Where a venue's legs sit, and how a live one is cancelled by the vault. */
-export type VenueRoute = {
-  address: string;
-  lpAsset: AssetClass;
-  cancelSpend: (leg: UTxO) => Promise<LegSpend>;
-};
+export type VenueRoute =
+  | { kind?: "minswap"; address: string; lpAsset: AssetClass; cancelSpend: (leg: UTxO) => Promise<LegSpend> }
+  | { kind: "sundae"; address: string; deployment: SundaeDeployment; cancelSpend: (leg: UTxO) => Promise<LegSpend> };
+
+/** The SundaeSwap v4 route: legs at its order script, cancelled through the vault's withdraw path. */
+export function sundaeRoute(deployment: SundaeDeployment = SUNDAE_PREPROD, networkId: 0 | 1 = 0): VenueRoute {
+  return {
+    kind: "sundae",
+    address: sundaeLeg({ adaIn: true, amount: 0n, minimumReceive: 0n }, deployment, networkId).venueAddress,
+    deployment,
+    cancelSpend: async (leg) => sundaeCancelSpend(leg, deployment),
+  };
+}
+
+/** A route per venue kind the strategy names; any Minswap V2-style order script can stand behind one. */
+export type Routes = { minswap?: VenueRoute; sundae?: VenueRoute };
 
 const sameRef = (u: UTxO, r: OutRef) => u.input.txHash === r.txHash && u.input.outputIndex === r.index;
 
@@ -45,13 +57,16 @@ export async function walletFromEnv(chain: Chain, env = process.env): Promise<Me
 /**
  * Minswap route from AGENT_MINSWAP_ORDER_ADDRESS and AGENT_MINSWAP_LP ("policy.name").
  * Cancelling needs the venue's cancel script reference, which only a deployment
- * object can supply, so the CLI route refuses it.
+ * object can supply, so the CLI route refuses it. AGENT_SUNDAE=preprod adds the
+ * SundaeSwap route.
  */
-export function routesFromEnv(env = process.env): { minswap?: VenueRoute } {
+export function routesFromEnv(env = process.env): Routes {
+  const sundae = env.AGENT_SUNDAE === "preprod" ? { sundae: sundaeRoute() } : {};
   const address = env.AGENT_MINSWAP_ORDER_ADDRESS;
   const [policy, name] = (env.AGENT_MINSWAP_LP ?? "").split(".");
-  if (!address || !policy || name === undefined) return {};
+  if (!address || !policy || name === undefined) return sundae;
   return {
+    ...sundae,
     minswap: {
       address,
       lpAsset: { policy, name },
@@ -68,8 +83,7 @@ export class ChainExecutor implements Executor {
     private readonly vault: HandoffVault,
     private readonly provider: Chain["provider"],
     private readonly agentKeyHash: string,
-    private readonly routes: { minswap?: VenueRoute },
-    private readonly now: () => number = Date.now,
+    private readonly routes: Routes,
   ) {}
 
   static keyHashOf(address: string): string {
@@ -80,7 +94,7 @@ export class ChainExecutor implements Executor {
     const built = await this.build(d);
     await built.sign();
     await built.submit();
-    await this.confirm(built.txHash);
+    await this.confirm(built.txHash, built.inputs);
     return built.txHash;
   }
 
@@ -90,14 +104,15 @@ export class ChainExecutor implements Executor {
         return this.vault.arbitrage(this.agentKeyHash, await this.fills(d.fills));
       case "open": {
         const legs = d.legs.map((l) => this.leg(l));
-        const windowMs = Math.max(0, Number(d.windowEnd) - this.now());
-        return (await this.vault.open(this.agentKeyHash, legs, { windowMs })).built;
+        return (await this.vault.open(this.agentKeyHash, legs, { windowEnd: d.windowEnd })).built;
       }
       case "merge":
         return this.vault.merge();
       case "cancel": {
-        const route = this.route("minswap");
-        const live = await Promise.all((await this.vault.fetchLegs(route.address)).map(route.cancelSpend));
+        const live = [];
+        for (const route of Object.values(this.routes)) {
+          live.push(...(await Promise.all((await this.vault.fetchLegs(route.address)).map(route.cancelSpend))));
+        }
         return this.vault.cancel(live, { agent: this.agentKeyHash }, await this.vault.fetchReturns());
       }
     }
@@ -115,13 +130,16 @@ export class ChainExecutor implements Executor {
   }
 
   private route(venue: "minswap" | "sundae"): VenueRoute {
-    const r = venue === "minswap" ? this.routes.minswap : undefined;
+    const r = this.routes[venue];
     if (!r) throw new Error(`no route for venue ${venue}`);
     return r;
   }
 
-  private leg(l: Leg): MinswapLegSpec {
+  private leg(l: Leg): LegSpec {
     const route = this.route(l.venue);
+    if (route.kind === "sundae") {
+      return sundaeLeg({ adaIn: l.direction === "adaToUsd", amount: l.offer, minimumReceive: l.minReceive, budget: l.batcherFee }, route.deployment);
+    }
     return {
       venueAddress: route.address,
       lpAsset: route.lpAsset,
@@ -133,14 +151,33 @@ export class ChainExecutor implements Executor {
     };
   }
 
-  private async confirm(txHash: string, timeoutMs = 180_000): Promise<void> {
+  /**
+   * Confirmed once the vault's address lists the transaction's output and no
+   * address lists its inputs any more, so the next build sees the new state
+   * and the wallet's own change.
+   */
+  private async confirm(txHash: string, inputs: readonly { txHash: string; outputIndex: number; address: string }[], timeoutMs = 180_000): Promise<void> {
+    const gone = async (i: (typeof inputs)[number]) =>
+      !(await this.provider.fetchAddressUTxOs(i.address)).some((u) => u.input.txHash === i.txHash && u.input.outputIndex === i.outputIndex);
+    // The wallet reads its UTxOs through its own query, which can lag the others.
+    const payer = this.vault.payer as { getUtxos?: () => Promise<UTxO[]> };
+    const spentByWallet = async () => {
+      const own = payer.getUtxos ? await payer.getUtxos() : [];
+      return own.some((u) => inputs.some((i) => i.txHash === u.input.txHash && i.outputIndex === u.input.outputIndex));
+    };
+    const listed = async () =>
+      (await this.provider.fetchUTxOs(txHash)).length > 0 &&
+      (await this.provider.fetchAddressUTxOs(this.vault.scripts.vaultAddress)).some((u) => u.input.txHash === txHash) &&
+      (await Promise.all(inputs.map(gone))).every(Boolean) &&
+      !(await spentByWallet());
     for (const end = Date.now() + timeoutMs; Date.now() < end; await new Promise((r) => setTimeout(r, 2000))) {
       try {
-        if ((await this.provider.fetchUTxOs(txHash)).length > 0) return;
+        if (await listed()) return;
       } catch {
         // not indexed yet
       }
     }
     throw new Error(`tx ${txHash} was not confirmed in time`);
   }
+
 }

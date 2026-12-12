@@ -81,3 +81,25 @@ Design decisions and the reasons for them, newest last.
     at least its minimum profit. With batchers the guardrails bound the
     damage instead of preventing it: caps on value in legs and on each batcher
     fee, the loss budget and the window length carry the weight.
+18. **SundaeSwap is a venue.** A SundaeSwap order names the vault script as
+    its owner and is cancelled through the vault's withdraw path, with the
+    vault's stake credential registered. On preprod a vault opened two
+    SundaeSwap legs and cancelled them in one transaction
+    (`0415eb33d186e4d2d4672be2fe9cb6630a7c709e0a02ff8453221609805880c3`): both
+    legs spent, both markers burned, all value back in the state. Partial
+    fills and other SundaeSwap edge cases are listed as limitations.
+19. **Prices come from the venues' pools.** `Open` reads each leg's pool as a
+    reference input and refuses a limit more than 3 % from what the pool pays
+    for that size. The close reads every venue's pool again and values the
+    window at the lowest result over those prices and the one recorded at
+    `Open`, so a price pushed just before `Open` cannot hide a loss. The
+    limits the agent chooses no longer set the price.
+20. **Two legs, no tip, short windows.** A window holds at most two legs.
+    The agent cancels expired legs itself and pays that transaction's fee,
+    so a leg's cancel tip must be zero. `Open` is valid for at most 15
+    minutes and the window is counted from its lower bound.
+21. **Minimum deposit, no performance fee.** Every deposit brings at least
+    1 000 ADA and the first one mints one share per lovelace, so a dust
+    first deposit cannot set a coarse share price. The performance fee and its
+    high-water mark are gone: measuring growth in kind without an oracle could
+    charge a fee after a loss. The management fee stays.

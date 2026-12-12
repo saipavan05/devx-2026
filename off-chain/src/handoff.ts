@@ -5,6 +5,7 @@ import {
   deserializeAddress,
   deserializeDatum,
   guard,
+  mConStr0,
   mint,
   type NativeScript,
   type NetworkInput,
@@ -15,6 +16,7 @@ import {
   resolveNativeScriptHash,
   resolveScriptHash,
   serializeAddressObj,
+  serializeNativeScript,
   serializeRewardAddress,
   spend,
   stringToHex,
@@ -23,6 +25,7 @@ import {
   type TxWallet,
   type UTxO,
   validity,
+  withdrawal,
 } from "@meshsdk/core";
 import {
   applyParts,
@@ -50,6 +53,11 @@ import {
   minswapLegDatum,
   minswapLegTerms,
   openBook,
+  type SundaeLeg,
+  sundaeLegDatum,
+  sundaeLegTerms,
+  type Pool,
+  poolPrice,
   ORD_NAME,
   orderAction,
   type OrderDatum,
@@ -293,6 +301,7 @@ export type BookFill = { order: UTxO; dA: bigint; dU: bigint };
  * of the other. `expiry` defaults to the window end.
  */
 export type MinswapLegSpec = {
+  kind?: "minswap";
   venueAddress: string;
   lpAsset: AssetClass;
   adaIn: boolean;
@@ -312,11 +321,33 @@ export type MinswapLegSpec = {
   };
 };
 
+/**
+ * A SundaeSwap v4 leg: `amount` of the sold asset for at least
+ * `minimumReceive` of the other; `budget` pays the scooper. No expiry.
+ */
+export type SundaeLegSpec = {
+  kind: "sundae";
+  venueAddress: string;
+  adaIn: boolean;
+  amount: bigint;
+  minimumReceive: bigint;
+  budget: bigint;
+  config: string;
+  swapModule: string;
+  otherConstraints: [string, Data][];
+  /** Lovelace that comes back with the return. */
+  deposit?: bigint;
+};
+
+export type LegSpec = MinswapLegSpec | SundaeLegSpec;
+
 /** A live leg spent under `Cancel`, through its venue's own cancel path. */
 export type LegSpend = {
   utxo: UTxO;
   script: Parameters<typeof spend.plutus>[0]["script"];
   redeemer: Data;
+  /** The leg's owner is Script(vault) (SundaeSwap): the cancel adds a zero withdrawal from the vault. */
+  ownedByVault?: boolean;
 };
 
 /** Lovelace the state UTxO always keeps, so it stays above the ledger minimum. */
@@ -325,8 +356,34 @@ export const STATE_MIN_LOVELACE = 2_000_000n;
 /** Who cancels: the agent (any time) or anyone, after the window end or (tests only) now. */
 export type CancelAs = { agent: string } | "after-window" | "stranger-now";
 
+/**
+ * What a malicious merge or cancel may try: keep some value, value the window
+ * at Open's price only, or reference and value only some pools (by index).
+ */
+export type SettleTamper = { keep?: { address: string; lovelace: bigint }; closeAtOpenPrice?: boolean; onlyPools?: number[] };
+
+/** A venue's pool UTxO, read as a reference input, and what it holds. */
+export type PoolRef = { utxo: UTxO; pool: Pool };
+
+/**
+ * Fetches the current pool UTxOs, one per venue in Settings. Open records the
+ * first one's price, so the first must be the first leg's venue; a close
+ * references all of them.
+ */
+export type PoolSource = () => Promise<PoolRef[]>;
+
+/** Where the vault's and the order book's reference scripts live. */
+export type ScriptRefs = { vault: { txHash: string; outputIndex: number }; orderBook: { txHash: string; outputIndex: number } };
+
+/** Never-spendable native script (`any []`) that holds the reference scripts. */
+const LOCKED: NativeScript = { type: "any", scripts: [] };
+
 export class HandoffVault {
   readonly scripts: VaultScripts;
+  /** Where Open and a close find the venues' pools. */
+  pools?: PoolSource;
+  /** Reference-script UTxOs; without them every transaction carries the scripts. */
+  private refUtxos?: { vault: UTxO; orderBook: UTxO };
 
   constructor(
     private readonly ctx: HandoffContext,
@@ -338,7 +395,56 @@ export class HandoffVault {
 
   /** The same vault, built and paid for by another wallet. */
   as(wallet: TxWallet): HandoffVault {
-    return new HandoffVault({ ...this.ctx, wallet }, this.params, this.settings);
+    const v = new HandoffVault({ ...this.ctx, wallet }, this.params, this.settings);
+    v.pools = this.pools;
+    v.refUtxos = this.refUtxos;
+    return v;
+  }
+
+  /**
+   * Put the vault and order-book scripts on chain as reference scripts, at an
+   * address nobody can spend from, one transaction each. The vault script
+   * alone is most of a transaction's size limit, so the larger transactions
+   * (arbitrage, Open, a close) need these.
+   */
+  async publishScripts(submit: (built: BuiltTx) => Promise<unknown>): Promise<ScriptRefs> {
+    const locked = serializeNativeScript(LOCKED, undefined, networkIdOf(this.ctx.network)).address;
+    const put = async (code: string) => {
+      const built = await this.builder.build([output({ address: locked, value: {}, scriptRef: { code, version: LANGUAGE_VERSION } })], {
+        payer: this.ctx.wallet,
+      });
+      await submit(built);
+      return { txHash: built.txHash, outputIndex: 0 };
+    };
+    const refs = { vault: await put(this.scripts.vaultScript), orderBook: await put(this.scripts.orderBookScript) };
+    await this.useScriptRefs(refs);
+    return refs;
+  }
+
+  async useScriptRefs(refs: ScriptRefs): Promise<this> {
+    const at = async (r: { txHash: string; outputIndex: number }) => {
+      const u = (await this.ctx.provider.fetchUTxOs(r.txHash, r.outputIndex))[0];
+      if (!u) throw new Error(`reference script ${r.txHash}#${r.outputIndex} not found`);
+      return u;
+    };
+    this.refUtxos = { vault: await at(refs.vault), orderBook: await at(refs.orderBook) };
+    return this;
+  }
+
+  /** The wallet that pays for and signs this vault's transactions. */
+  get payer(): TxWallet {
+    return this.ctx.wallet;
+  }
+
+  usePools(source: PoolSource): this {
+    this.pools = source;
+    return this;
+  }
+
+  private async fetchPools(): Promise<PoolRef[]> {
+    const pools = this.pools ? await this.pools() : [];
+    if (pools.length === 0) throw new Error("No pool to price against: call usePools first");
+    return pools;
   }
 
   private get builder() {
@@ -346,11 +452,11 @@ export class HandoffVault {
   }
 
   private get script() {
-    return { code: this.scripts.vaultScript, version: LANGUAGE_VERSION };
+    return this.refUtxos ? { reference: this.refUtxos.vault } : { code: this.scripts.vaultScript, version: LANGUAGE_VERSION };
   }
 
   private get orderScript() {
-    return { code: this.scripts.orderBookScript, version: LANGUAGE_VERSION };
+    return this.refUtxos ? { reference: this.refUtxos.orderBook } : { code: this.scripts.orderBookScript, version: LANGUAGE_VERSION };
   }
 
   get tokenUnit() {
@@ -379,9 +485,12 @@ export class HandoffVault {
       settings,
     );
     const now = toSlotTime(await chainTime(ctx.provider));
+    const from = now - LOOKBACK_MS;
     const built = await builder.build(
       [
         spend.pubKey({ utxo: seed, label: "seed" }),
+        // The fee clock must start inside this range.
+        validity({ from, until: now + 120_000 }),
         mint.plutus({
           script: vault.script,
           redeemer: { data: vaultMint.init() },
@@ -390,7 +499,7 @@ export class HandoffVault {
         output({
           address: vault.scripts.vaultAddress,
           value: { lovelace: STATE_MIN_LOVELACE, [vault.scripts.threadUnit]: 1n },
-          datum: { type: "inline", data: vaultStateData({ ...INITIAL_STATE, lastFeeTime: BigInt(now - LOOKBACK_MS) }) },
+          datum: { type: "inline", data: vaultStateData({ ...INITIAL_STATE, lastFeeTime: BigInt(from) }) },
           label: "state",
         }),
       ],
@@ -409,7 +518,8 @@ export class HandoffVault {
   }
 
   async fetchState(): Promise<{ utxo: UTxO; state: VaultState; a: bigint; u: bigint }> {
-    const utxos = await this.ctx.provider.fetchAddressUTxOs(this.scripts.vaultAddress, this.scripts.threadUnit);
+    // The whole address, not the asset-filtered query: Yaci Store updates that one later.
+    const utxos = await this.ctx.provider.fetchAddressUTxOs(this.scripts.vaultAddress);
     const utxo = utxos.find((x) => x.output.amount.some((a) => a.unit === this.scripts.threadUnit));
     if (!utxo) throw new Error("Vault state UTxO not found");
     const v = valueOf(utxo);
@@ -454,7 +564,7 @@ export class HandoffVault {
   }
 
   private mintOwn(assets: Value) {
-    return mint.plutus({ script: this.script, redeemer: { data: vaultMint.byState() }, assets });
+    return mint.plutus({ script: this.script, redeemer: { data: vaultMint.byState() }, assets, label: "vault-mint" });
   }
 
   /** A validity start at or after `notBefore`, unless that is still ahead of the chain. */
@@ -542,6 +652,29 @@ export class HandoffVault {
   }
 
   /** A leg's output (address, value, datum) and the terms the vault's adapter reads. */
+  legOutput(spec: LegSpec, windowEnd: bigint): { address: string; value: Value; datum: Data; terms: LegTerms } {
+    return spec.kind === "sundae" ? this.sundaeLegOutput(spec) : this.minswapLegOutput(spec, windowEnd);
+  }
+
+  sundaeLegOutput(spec: SundaeLegSpec): { address: string; value: Value; datum: Data; terms: LegTerms } {
+    const ada = { policy: "", name: "" };
+    const token = { policy: this.params.tokenPolicy, name: this.params.tokenName };
+    const leg: SundaeLeg = {
+      offer: spec.adaIn ? ada : token,
+      amount: spec.amount,
+      receive: spec.adaIn ? token : ada,
+      minimumReceive: spec.minimumReceive,
+      budget: spec.budget,
+      config: spec.config,
+      swapModule: spec.swapModule,
+      otherConstraints: spec.otherConstraints,
+    };
+    const terms = sundaeLegTerms(leg);
+    const value: Value = { lovelace: terms.fee + (spec.deposit ?? 2_000_000n) + terms.offerLovelace, [this.scripts.ordUnit]: 1n };
+    if (terms.offerToken > 0n) value[this.tokenUnit] = terms.offerToken;
+    return { address: spec.venueAddress, value, datum: sundaeLegDatum(leg, this.scripts.vaultHash, this.scripts.vaultAddress), terms };
+  }
+
   minswapLegOutput(spec: MinswapLegSpec, windowEnd: bigint): { address: string; value: Value; datum: Data; terms: LegTerms } {
     const leg = {
       lpAsset: spec.lpAsset,
@@ -566,25 +699,27 @@ export class HandoffVault {
 
   /**
    * Feature 2, agent only: place a window of legs. Every leg carries one ORD;
-   * the state records the window's opening balances, the mediant of the legs'
-   * limit prices and the window end.
+   * the state records the window's opening balances, the first leg's pool
+   * price and the window end. `windowMs` counts from the validity start.
    */
   async open(
     agentKeyHash: string,
-    legs: MinswapLegSpec[],
-    opts: { windowMs?: number; validForMs?: number } = {},
+    legs: LegSpec[],
+    opts: { windowMs?: number; validForMs?: number; windowEnd?: bigint } = {},
   ): Promise<{ built: BuiltTx; windowEnd: bigint }> {
     const { utxo, state, a, u } = await this.fetchState();
     const { utxo: settingsUtxo, limits } = await this.settings.fetch();
+    const pools = await this.fetchPools();
     const notBefore = state.tradeAfter > state.haltedUntil ? state.tradeAfter : state.haltedUntil;
     const { from, until } = await this.window(notBefore, opts.validForMs ?? 60_000);
-    const windowEnd = BigInt(until) + BigInt(opts.windowMs ?? Number(limits.maxWindowMs));
-    const outs = legs.map((l) => this.minswapLegOutput(l, windowEnd));
+    const windowEnd = opts.windowEnd ?? BigInt(from) + BigInt(opts.windowMs ?? Number(limits.maxWindowMs));
+    const outs = legs.map((l) => this.legOutput(l, windowEnd));
     const book = openBook(outs.map((o) => ({ terms: o.terms, lovelace: o.value.lovelace ?? 0n, token: o.value[this.tokenUnit] ?? 0n })));
+    const price = poolPrice(pools[0]!.pool);
     const next: VaultState = {
       ...state,
       pending: BigInt(outs.length),
-      window: { startLovelace: a, startToken: u, priceNum: book.priceNum, priceDen: book.priceDen, windowEnd },
+      window: { startLovelace: a, startToken: u, priceNum: price.num, priceDen: price.den, windowEnd },
     };
     const parts: PartEntry[] = [
       this.spendState(utxo, vaultAction.open()),
@@ -594,6 +729,7 @@ export class HandoffVault {
       guard.pubKey({ keyHash: agentKeyHash }),
       validity({ from, until }),
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      ...pools.map((p, i) => referenceInput({ utxo: p.utxo, label: `pool${i}` })),
     ];
     return { built: await this.builder.build(parts, { payer: this.ctx.wallet }), windowEnd };
   }
@@ -607,7 +743,7 @@ export class HandoffVault {
     returns: UTxO[],
     legs: LegSpend[],
     as: CancelAs | null,
-    tamper: { keep?: { address: string; lovelace: bigint } } = {},
+    tamper: SettleTamper = {},
   ): Promise<BuiltTx> {
     const { utxo, state, a, u } = await this.fetchState();
     const { utxo: settingsUtxo, limits } = await this.settings.fetch();
@@ -623,56 +759,56 @@ export class HandoffVault {
     const a2 = a + (total.lovelace ?? 0n) - keep;
     const u2 = u + (total[this.tokenUnit] ?? 0n);
     const pending = state.pending - k;
-    const next =
-      state.pending > 0n && pending === 0n
-        ? closeBooks(state, limits, a2, u2, BigInt(until))
-        : { ...state, pending };
+    const closes = state.pending > 0n && pending === 0n;
+    const allPools = closes ? await this.fetchPools() : [];
+    const pools = tamper.onlyPools ? allPools.filter((_, i) => tamper.onlyPools!.includes(i)) : allPools;
+    const prices = tamper.closeAtOpenPrice ? [] : pools.map((p) => poolPrice(p.pool));
+    const next = closes ? closeBooks(state, limits, a2, u2, BigInt(until), prices) : { ...state, pending };
     const redeemer = action === "merge" ? vaultAction.merge() : vaultAction.cancel();
     const parts: PartEntry[] = [
       this.spendState(utxo, redeemer),
-      ...returns.map((r) => spend.plutus({ utxo: r, script: this.script, redeemer: { data: redeemer } })),
+      ...returns.map((r, i) => spend.plutus({ utxo: r, script: this.script, redeemer: { data: redeemer }, label: `vault-return${i}` })),
       ...legs.map((l) => spend.plutus({ utxo: l.utxo, script: l.script, redeemer: { data: l.redeemer }, datum: "inline" })),
       this.stateOutput(a2, u2, next),
       validity({ from, until }),
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
     ];
+    parts.push(...pools.map((p, i) => referenceInput({ utxo: p.utxo, label: `pool${i}` })));
     if (k > 0n) parts.push(this.mintOwn({ [ORD_NAME]: -k }));
+    if (legs.some((l) => l.ownedByVault)) {
+      parts.push(withdrawal.plutus({ script: this.script, redeemer: { data: mConStr0([]) }, amount: 0n, label: "vault-withdraw" }));
+    }
     if (as && typeof as === "object") parts.push(guard.pubKey({ keyHash: as.agent }));
     if (tamper.keep) parts.push(output({ address: tamper.keep.address, value: { lovelace: keep } }));
     return this.builder.build(parts, { payer: this.ctx.wallet });
   }
 
   /** Anyone: bring returns into the state. `returns` defaults to every one at the vault. */
-  async merge(returns?: UTxO[], tamper: { keep?: { address: string; lovelace: bigint } } = {}): Promise<BuiltTx> {
+  async merge(returns?: UTxO[], tamper: SettleTamper = {}): Promise<BuiltTx> {
     return this.settle("merge", returns ?? (await this.fetchReturns()), [], null, tamper);
   }
 
   /** Cancel live legs: the agent any time, anyone after the window end. */
-  async cancel(legs: LegSpend[], as: CancelAs, returns: UTxO[] = []): Promise<BuiltTx> {
-    return this.settle("cancel", returns, legs, as);
+  async cancel(legs: LegSpend[], as: CancelAs, returns: UTxO[] = [], tamper: SettleTamper = {}): Promise<BuiltTx> {
+    return this.settle("cancel", returns, legs, as, tamper);
   }
 
-  /** Anyone, books closed: management and performance fees as new shares. */
+  /** Anyone, books closed: the management fee as new shares. Refused while it rounds to 0. */
   async chargeFees(): Promise<{ built: BuiltTx; shares: bigint }> {
     const { utxo, state, a, u } = await this.fetchState();
     const { utxo: settingsUtxo, limits } = await this.settings.fetch();
     const { from, until } = await this.window(state.lastFeeTime);
     const t = BigInt(from);
-    const fee = feeShares(state.shares, { a, u }, t - state.lastFeeTime, state.hwm, limits.mgmtFeeBps, limits.perfFeeBps);
-    const f = fee.mgmt + fee.perf;
+    const f = feeShares(state.shares, t - state.lastFeeTime, limits.mgmtFeeBps);
+    const recipient = serializeAddressObj(limits.feeRecipient as never, networkIdOf(this.ctx.network));
     const parts: PartEntry[] = [
       this.spendState(utxo, vaultAction.chargeFees()),
-      this.stateOutput(a, u, { ...state, shares: state.shares + f, hwm: fee.hwm, lastFeeTime: t }),
+      this.stateOutput(a, u, { ...state, shares: state.shares + f, lastFeeTime: t }),
       validity({ from, until }),
       referenceInput({ utxo: settingsUtxo, label: "settings" }),
+      this.mintOwn({ [SHARE_NAME]: f }),
+      output({ address: recipient, value: { lovelace: 2_000_000n, [this.scripts.shareUnit]: f } }),
     ];
-    if (f > 0n) {
-      const recipient = serializeAddressObj(limits.feeRecipient as never, networkIdOf(this.ctx.network));
-      parts.push(
-        this.mintOwn({ [SHARE_NAME]: f }),
-        output({ address: recipient, value: { lovelace: 2_000_000n, [this.scripts.shareUnit]: f } }),
-      );
-    }
     return { built: await this.builder.build(parts, { payer: this.ctx.wallet }), shares: f };
   }
 }

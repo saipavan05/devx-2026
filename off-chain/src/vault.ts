@@ -25,10 +25,13 @@ export const THREAD_NAME = stringToHex("vault");
 export const SHARE_NAME = stringToHex("HPS");
 export const ORD_NAME = stringToHex("ORD");
 export const YEAR_MS = 31_536_000_000n;
-export const GROWTH_SCALE = 1_000_000n;
 export const BPS = 10_000n;
-/** Longest validity range of a transaction that closes the books. */
-export const MAX_CLOSE_VALIDITY_MS = 900_000n;
+/** Longest validity range of an Open or of a transaction that closes the books. */
+export const MAX_VALIDITY_MS = 900_000n;
+/** Shares outstanding are 0 or at least this many (vault_logic.min_shares). */
+export const MIN_SHARES = 1_000_000n;
+/** The Minswap V2 pool NFT name; its policy is the LP asset's. */
+export const MINSWAP_POOL_NFT_NAME = stringToHex("MSP");
 
 // --- Plutus data ------------------------------------------------------------
 
@@ -110,14 +113,35 @@ export const RETURN_DATUM_HASH = resolveDataHash(RETURN_DATUM);
 
 // --- Venues ---------------------------------------------------------------------
 
+/**
+ * An approved venue. Sundae's constant-sum curve is not in its pool datum, so
+ * its price (tUSD per lovelace) and fee come with the venue.
+ */
 export type Venue =
   | { kind: "minswapV2"; rule: DataCheck; lpAsset: AssetClass }
-  | { kind: "sundae"; rule: DataCheck; swapModule: string; otherConstraints: [string, Data][] };
+  | {
+      kind: "sundae";
+      rule: DataCheck;
+      swapModule: string;
+      otherConstraints: [string, Data][];
+      poolNft: AssetClass;
+      priceNum: bigint;
+      priceDen: bigint;
+      feeBps: bigint;
+    };
 
 export function venueData(v: Venue): Data {
   return v.kind === "minswapV2"
     ? mConStr0([dataCheckData(v.rule), assetClassData(v.lpAsset)])
-    : mConStr1([dataCheckData(v.rule), v.swapModule, v.otherConstraints.map(([m, p]) => [m, p])]);
+    : mConStr1([
+        dataCheckData(v.rule),
+        v.swapModule,
+        v.otherConstraints.map(([m, p]) => [m, p]),
+        assetClassData(v.poolNft),
+        v.priceNum,
+        v.priceDen,
+        v.feeBps,
+      ]);
 }
 
 /**
@@ -175,13 +199,16 @@ export type VaultSettings = {
   maxLegLovelace: bigint;
   maxLegToken: bigint;
   maxBatcherFee: bigint;
+  /** How far a leg's limit may lie from what the pool pays for its size. */
+  maxPriceDeviationBps: bigint;
+  maxLegsPerWindow: bigint;
   maxWindowMs: bigint;
   withdrawWindowMs: bigint;
   periodMs: bigint;
   maxLossPerPeriod: bigint;
   depositCap: bigint;
+  minDepositLovelace: bigint;
   mgmtFeeBps: bigint;
-  perfFeeBps: bigint;
   /** Bech32 address the fee shares go to. */
   feeRecipient: string;
 };
@@ -201,13 +228,15 @@ export function vaultSettingsData(s: VaultSettings): Data {
       s.maxLegLovelace,
       s.maxLegToken,
       s.maxBatcherFee,
+      s.maxPriceDeviationBps,
+      s.maxLegsPerWindow,
       s.maxWindowMs,
       s.withdrawWindowMs,
       s.periodMs,
       s.maxLossPerPeriod,
       s.depositCap,
+      s.minDepositLovelace,
       s.mgmtFeeBps,
-      s.perfFeeBps,
       bech32AddressData(s.feeRecipient),
     ]),
   ]);
@@ -236,20 +265,22 @@ export type SettingsLimits = {
   maxLegLovelace: bigint;
   maxLegToken: bigint;
   maxBatcherFee: bigint;
+  maxPriceDeviationBps: bigint;
+  maxLegsPerWindow: bigint;
   maxWindowMs: bigint;
   withdrawWindowMs: bigint;
   periodMs: bigint;
   maxLossPerPeriod: bigint;
   depositCap: bigint;
+  minDepositLovelace: bigint;
   mgmtFeeBps: bigint;
-  perfFeeBps: bigint;
   feeRecipient: PlutusJson;
 };
 
 /** Reads `settings` from a Settings `current` value (`VaultSettingsDatum`). */
 export function decodeSettingsLimits(current: PlutusJson): SettingsLimits {
   const f = current.fields?.[0]?.fields ?? [];
-  if (f.length !== 17) throw new Error("Settings value is not a VaultSettings record");
+  if (f.length !== 19) throw new Error("Settings value is not a VaultSettings record");
   return {
     paused: Number(f[0]!.constructor) === 1,
     agent: f[1]!.bytes ?? "",
@@ -258,20 +289,22 @@ export function decodeSettingsLimits(current: PlutusJson): SettingsLimits {
     maxLegLovelace: int(f[6]),
     maxLegToken: int(f[7]),
     maxBatcherFee: int(f[8]),
-    maxWindowMs: int(f[9]),
-    withdrawWindowMs: int(f[10]),
-    periodMs: int(f[11]),
-    maxLossPerPeriod: int(f[12]),
-    depositCap: int(f[13]),
-    mgmtFeeBps: int(f[14]),
-    perfFeeBps: int(f[15]),
-    feeRecipient: f[16]!,
+    maxPriceDeviationBps: int(f[9]),
+    maxLegsPerWindow: int(f[10]),
+    maxWindowMs: int(f[11]),
+    withdrawWindowMs: int(f[12]),
+    periodMs: int(f[13]),
+    maxLossPerPeriod: int(f[14]),
+    depositCap: int(f[15]),
+    minDepositLovelace: int(f[16]),
+    mgmtFeeBps: int(f[17]),
+    feeRecipient: f[18]!,
   };
 }
 
 // --- State --------------------------------------------------------------------------
 
-/** An open window. `priceNum / priceDen` is tUSD per lovelace. */
+/** An open window. `priceNum / priceDen` is the pool price at Open, tUSD per lovelace. */
 export type Window = {
   startLovelace: bigint;
   startToken: bigint;
@@ -289,7 +322,6 @@ export type VaultState = {
   periodLoss: bigint;
   haltedUntil: bigint;
   tradeAfter: bigint;
-  hwm: bigint;
   lastFeeTime: bigint;
 };
 
@@ -301,7 +333,6 @@ export const INITIAL_STATE: VaultState = {
   periodLoss: 0n,
   haltedUntil: 0n,
   tradeAfter: 0n,
-  hwm: 0n,
   lastFeeTime: 0n,
 };
 
@@ -318,14 +349,13 @@ export function vaultStateData(s: VaultState): Data {
     s.periodLoss,
     s.haltedUntil,
     s.tradeAfter,
-    s.hwm,
     s.lastFeeTime,
   ]);
 }
 
 export function decodeVaultState(datumCbor: string): VaultState {
   const f = deserializeDatum<PlutusJson>(datumCbor).fields ?? [];
-  if (f.length !== 9) throw new Error("Not a VaultState datum");
+  if (f.length !== 8) throw new Error("Not a VaultState datum");
   const w = Number(f[2]!.constructor) === 0 ? f[2]!.fields![0]!.fields! : null;
   return {
     shares: int(f[0]),
@@ -337,8 +367,7 @@ export function decodeVaultState(datumCbor: string): VaultState {
     periodLoss: int(f[4]),
     haltedUntil: int(f[5]),
     tradeAfter: int(f[6]),
-    hwm: int(f[7]),
-    lastFeeTime: int(f[8]),
+    lastFeeTime: int(f[7]),
   };
 }
 
@@ -392,7 +421,7 @@ export const orderAction = {
 
 // --- Feature 2 legs (lib/handoff/dex.ak) ---------------------------------------
 
-/** What one leg offers, its minimum receive, its batcher fee or tip, its expiry. */
+/** What one leg offers, its minimum receive, its batcher fee, its expiry. */
 export type LegTerms = {
   offerLovelace: bigint;
   offerToken: bigint;
@@ -415,7 +444,8 @@ export type MinswapLeg = {
   minimumReceive: bigint;
   batcherFee: bigint;
   expiry: bigint;
-  maxTip: bigint;
+  /** Must be 0 for a vault leg; other values exist for the refusal tests. */
+  maxTip?: bigint;
   killable: boolean;
 };
 
@@ -440,12 +470,12 @@ export function minswapLegDatum(
     assetClassData(leg.lpAsset),
     mConStr0([bool(leg.adaIn), mConStr0([leg.amount]), leg.minimumReceive, bool(leg.killable)]),
     leg.batcherFee,
-    mConStr0([[leg.expiry, leg.maxTip]]),
+    mConStr0([[leg.expiry, leg.maxTip ?? 0n]]),
   ]);
 }
 
 export function minswapLegTerms(leg: MinswapLeg): LegTerms {
-  const fee = leg.batcherFee > leg.maxTip ? leg.batcherFee : leg.maxTip;
+  const fee = leg.batcherFee;
   return leg.adaIn
     ? { offerLovelace: leg.amount, offerToken: 0n, receiveLovelace: 0n, receiveToken: leg.minimumReceive, fee, expiry: leg.expiry }
     : { offerLovelace: 0n, offerToken: leg.amount, receiveLovelace: leg.minimumReceive, receiveToken: 0n, fee, expiry: leg.expiry };
@@ -578,49 +608,86 @@ export function depositShares(shares: bigint, r: Reserves, da: bigint, du: bigin
   return byA < byU ? byA : byU;
 }
 
+/** Whether the vault lets `burn` of `shares` go: all of them, or leaving at least `MIN_SHARES`. */
+export function withdrawAllowed(shares: bigint, burn: bigint): boolean {
+  const left = shares - burn;
+  return burn > 0n && left >= 0n && (left === 0n || left >= MIN_SHARES);
+}
+
 /** Most a holder of `burn` shares may take out. Rounds down. */
 export function withdrawAmounts(shares: bigint, r: Reserves, burn: bigint): Reserves {
   return { a: (burn * r.a) / shares, u: (burn * r.u) / shares };
 }
 
-function isqrt(n: bigint): bigint {
-  if (n < 2n) return n;
-  let x = n;
-  let y = (x + 1n) / 2n;
-  while (y < x) {
-    x = y;
-    y = (x + n / x) / 2n;
-  }
-  return x;
-}
-
-/** Growth per share: `isqrt(a * u) * 1e6 / shares`, 0 when a side is empty. */
-export function growth(shares: bigint, r: Reserves): bigint {
-  if (shares <= 0n || r.a <= 0n || r.u <= 0n) return 0n;
-  return (isqrt(r.a * r.u) * GROWTH_SCALE) / shares;
-}
-
-export function feeShares(
-  shares: bigint,
-  r: Reserves,
-  elapsedMs: bigint,
-  hwm: bigint,
-  mgmtBps: bigint,
-  perfBps: bigint,
-): { mgmt: bigint; perf: bigint; hwm: bigint } {
-  const mgmt = floorDiv(shares * mgmtBps * elapsedMs, BPS * YEAR_MS);
-  const g = growth(shares, r);
-  if (hwm > 0n && g > hwm && perfBps > 0n && perfBps < BPS) {
-    const pNum = perfBps * (g - hwm);
-    const pDen = BPS * g;
-    return { mgmt, perf: (shares * pNum) / (pDen - pNum), hwm: g };
-  }
-  return { mgmt, perf: 0n, hwm: hwm > g ? hwm : g };
+/** Management fee in shares for `elapsedMs` at `mgmtBps` a year. */
+export function feeShares(shares: bigint, elapsedMs: bigint, mgmtBps: bigint): bigint {
+  return floorDiv(shares * mgmtBps * elapsedMs, BPS * YEAR_MS);
 }
 
 /** The fixed `[start, end)` period containing `t`: its end. */
 export function periodEnd(t: bigint, periodMs: bigint): bigint {
   return (floorDiv(t, periodMs) + 1n) * periodMs;
+}
+
+// --- Pools (mirrors lib/handoff/dex.ak) ---------------------------------------
+
+/** A venue's ADA/tUSD pool. Fees are per 10 000. */
+export type Pool =
+  | { kind: "constantProduct"; lovelace: bigint; token: bigint; feeAdaIn: bigint; feeTokenIn: bigint }
+  | { kind: "constantSum"; lovelace: bigint; token: bigint; priceNum: bigint; priceDen: bigint; feeBps: bigint };
+
+/** What the pool pays for `amount` of ADA (`adaIn`) or of tUSD, after its fee. */
+export function poolOut(pool: Pool, adaIn: boolean, amount: bigint): bigint {
+  if (pool.kind === "constantProduct") {
+    const [rIn, rOut, fee] = adaIn ? [pool.lovelace, pool.token, pool.feeAdaIn] : [pool.token, pool.lovelace, pool.feeTokenIn];
+    const inWithFee = (BPS - fee) * amount;
+    return (inWithFee * rOut) / (BPS * rIn + inWithFee);
+  }
+  const out = adaIn
+    ? (amount * pool.priceNum * (BPS - pool.feeBps)) / (pool.priceDen * BPS)
+    : (amount * pool.priceDen * (BPS - pool.feeBps)) / (pool.priceNum * BPS);
+  const reserve = adaIn ? pool.token : pool.lovelace;
+  return out < reserve ? out : reserve;
+}
+
+const sameAsset = (d: PlutusJson | undefined, a: AssetClass) =>
+  d?.fields?.[0]?.bytes === a.policy && d?.fields?.[1]?.bytes === a.name;
+
+/** A Minswap V2 pool datum (`PoolDatum`) for the ADA/`token` pair. */
+export function decodeMinswapPool(datumCbor: string, token: AssetClass): Pool {
+  const f = deserializeDatum<PlutusJson>(datumCbor).fields ?? [];
+  if (f.length !== 10 || !sameAsset(f[1], ADA) || !sameAsset(f[2], token)) {
+    throw new Error("Not a Minswap ADA/tUSD pool datum");
+  }
+  return { kind: "constantProduct", lovelace: int(f[4]), token: int(f[5]), feeAdaIn: int(f[6]), feeTokenIn: int(f[7]) };
+}
+
+/** A SundaeSwap pool datum: field 0 lists the reserves; the curve comes from the venue. */
+export function decodeSundaePool(
+  datumCbor: string,
+  token: AssetClass,
+  curve: { priceNum: bigint; priceDen: bigint; feeBps: bigint },
+): Pool {
+  const reserves = deserializeDatum<PlutusJson>(datumCbor).fields?.[0]?.list ?? [];
+  const find = (a: AssetClass) => reserves.find((r) => sameAsset(r.list?.[0], a))?.list?.[1];
+  return { kind: "constantSum", lovelace: int(find(ADA)), token: int(find(token)), ...curve };
+}
+
+/** The pool's spot price, tUSD per lovelace. */
+export function poolPrice(pool: Pool): { num: bigint; den: bigint } {
+  return pool.kind === "constantProduct"
+    ? { num: pool.token, den: pool.lovelace }
+    : { num: pool.priceNum, den: pool.priceDen };
+}
+
+/** `limit` lies within `bps` of `expected`, as `within_band`. */
+export function withinBand(limit: bigint, expected: bigint, bps: bigint): boolean {
+  return expected > 0n && limit * BPS >= expected * (BPS - bps) && limit * BPS <= expected * (BPS + bps);
+}
+
+/** The band of limits the vault accepts for a leg the pool would pay `expected` for. */
+export function bandLimits(expected: bigint, bps: bigint): { min: bigint; max: bigint } {
+  return { min: (expected * (BPS - bps) + BPS - 1n) / BPS, max: (expected * (BPS + bps)) / BPS };
 }
 
 /** Totals over a window's legs, as `open_book` adds them up. */
@@ -631,33 +698,30 @@ export type Book = {
   /** Per asset, what the legs return at their limits less what they take. */
   netLovelace: bigint;
   netToken: bigint;
-  /** Mediant of the legs' limit prices, tUSD per lovelace. */
-  priceNum: bigint;
-  priceDen: bigint;
 };
 
 export function openBook(legs: { terms: LegTerms; lovelace: bigint; token: bigint }[]): Book {
-  const book: Book = { legs: 0, heldLovelace: 0n, heldToken: 0n, netLovelace: 0n, netToken: 0n, priceNum: 0n, priceDen: 0n };
+  const book: Book = { legs: 0, heldLovelace: 0n, heldToken: 0n, netLovelace: 0n, netToken: 0n };
   for (const { terms: t, lovelace, token } of legs) {
     book.legs += 1;
     book.heldLovelace += lovelace;
     book.heldToken += token;
     book.netLovelace += t.receiveLovelace - t.offerLovelace - t.fee;
     book.netToken += t.receiveToken - t.offerToken;
-    book.priceNum += t.offerToken + t.receiveToken;
-    book.priceDen += t.offerLovelace + t.receiveLovelace;
   }
   return book;
 }
 
-/** A window's result in lovelace at its reference price, rounded down. */
-export function windowResult(w: Window, a2: bigint, u2: bigint): bigint {
-  return floorDiv((a2 - w.startLovelace) * w.priceNum + (u2 - w.startToken) * w.priceDen, w.priceNum);
+/** A window's result in lovelace with tUSD at `price` (tUSD per lovelace), rounded down. */
+export function windowResult(w: Window, a2: bigint, u2: bigint, price = { num: w.priceNum, den: w.priceDen }): bigint {
+  return floorDiv((a2 - w.startLovelace) * price.num + (u2 - w.startToken) * price.den, price.num);
 }
 
 /**
  * The state after the books close in a transaction valid in `[t0, t1]`, with
- * the state output holding `a2` lovelace and `u2` tUSD.
+ * the state output holding `a2` lovelace and `u2` tUSD, and every venue's pool
+ * at `closePrices`. The window counts at the lowest result over Open's price
+ * and these.
  */
 export function closeBooks(
   s: VaultState,
@@ -665,9 +729,14 @@ export function closeBooks(
   a2: bigint,
   u2: bigint,
   t1: bigint,
+  closePrices: { num: bigint; den: bigint }[],
 ): VaultState {
   if (!s.window) throw new Error("The books are not open");
-  const result = windowResult(s.window, a2, u2);
+  const w = s.window;
+  const result = closePrices.reduce((r, p) => {
+    const at = windowResult(w, a2, u2, p);
+    return at < r ? at : r;
+  }, windowResult(w, a2, u2));
   const loss = result < 0n ? -result : 0n;
   const pEnd = periodEnd(t1, limits.periodMs);
   // A period earlier than the stored one is charged to the stored one.

@@ -15,8 +15,8 @@ use contracts_library/smart_wallet/withdrawal_scripts/recipient_datum_logic.{
   Anything, Constr, DataCheck, Equals,
 }
 use handoff/dex.{
-  EODInlineDatum, Fixed, MinswapOrderDatum, OAMSpendScript, SAOSpecificAmount,
-  SundaeOrderDatum, SwapExactIn,
+  EODInlineDatum, Fixed, MinswapOrderDatum, MinswapPoolDatum, OAMSpendScript,
+  SAOSpecificAmount, SundaeOrderDatum, SwapExactIn, minswap_pool_nft_name,
 }
 use handoff/types.{
   AssetClass, MinswapV2, OrderDatum, Sundae, VaultSettings, VaultSettingsDatum,
@@ -279,6 +279,75 @@ pub fn sundae_rule() -> DataCheck {
   }
 }
 
+// Pools the legs are priced against. Minswap: 10 000 ADA and 5 100 tUSD at
+// 0.3 %, spot 0.51 tUSD per ADA. Sundae: constant sum at 0.41 tUSD per ADA,
+// 0.5 %, 1 000 of each in reserve.
+
+pub const minswap_pool_ref = oref(91)
+
+pub const sundae_pool_ref = oref(92)
+
+pub const sundae_price_num = 41
+
+pub const sundae_price_den = 100
+
+pub fn sundae_pool_nft() -> AssetClass {
+  AssetClass {
+    policy: #"f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3",
+    name: "pool",
+  }
+}
+
+pub fn minswap_pool_at(lovelace: Int, tusd: Int) -> Input {
+  let d: Data = MinswapPoolDatum {
+    pool_batching_stake_credential: Void,
+    asset_a: ada(),
+    asset_b: usd(),
+    total_liquidity: 1_000 * ada_unit,
+    reserve_a: lovelace,
+    reserve_b: tusd,
+    base_fee_a_numerator: 30,
+    base_fee_b_numerator: 30,
+    fee_sharing_numerator_opt: Void,
+    allow_dynamic_fee: Void,
+  }
+  Input {
+    output_reference: minswap_pool_ref,
+    output: Output {
+      address: address.from_script(rogue_venue_hash),
+      value: pair_value(lovelace + 4_500_000, tusd)
+        |> assets.add(lp_asset().policy, minswap_pool_nft_name, 1),
+      datum: InlineDatum(d),
+      reference_script: None,
+    },
+  }
+}
+
+pub fn minswap_pool() -> Input {
+  minswap_pool_at(10_000 * ada_unit, 5_100 * ada_unit)
+}
+
+pub fn sundae_pool() -> Input {
+  let reserves: Data = [(ada(), 1_000 * ada_unit), (usd(), 1_000 * ada_unit)]
+  let d = builtin.constr_data(0, [reserves, builtin.i_data(0)])
+  Input {
+    output_reference: sundae_pool_ref,
+    output: Output {
+      address: address.from_script(rogue_venue_hash),
+      value: pair_value(1_005 * ada_unit, 1_000 * ada_unit)
+        |> assets.add(sundae_pool_nft().policy, sundae_pool_nft().name, 1),
+      datum: InlineDatum(d),
+      reference_script: None,
+    },
+  }
+}
+
+/// Replaces the transaction's pools with `pools`.
+pub fn with_pools(tx: Transaction, pools: List<Input>) -> Transaction {
+  expect [settings_ref, ..] = tx.reference_inputs
+  Transaction { ..tx, reference_inputs: [settings_ref, ..pools] }
+}
+
 pub fn settings() -> VaultSettings {
   VaultSettings {
     paused: False,
@@ -294,6 +363,10 @@ pub fn settings() -> VaultSettings {
           rule: sundae_rule(),
           swap_module,
           other_constraints: fairness(),
+          pool_nft: sundae_pool_nft(),
+          price_num: sundae_price_num,
+          price_den: sundae_price_den,
+          fee_bps: 50,
         },
       ),
     ],
@@ -303,13 +376,15 @@ pub fn settings() -> VaultSettings {
     max_leg_lovelace: 100 * ada_unit,
     max_leg_token: 100 * ada_unit,
     max_batcher_fee: 2_500_000,
+    max_price_deviation_bps: 300,
+    max_legs_per_window: 2,
     max_window_ms: 600_000,
     withdraw_window_ms: 600_000,
     period_ms: 86_400_000,
     max_loss_per_period: 20 * ada_unit,
     deposit_cap: 10_000 * ada_unit,
+    min_deposit_lovelace: 1_000 * ada_unit,
     mgmt_fee_bps: 200,
-    perf_fee_bps: 2_000,
     fee_recipient: key_address(treasury),
   }
 }
@@ -339,7 +414,6 @@ pub fn state(shares: Int) -> VaultState {
     period_loss: 0,
     halted_until: 0,
     trade_after: 0,
-    hwm: 0,
     last_fee_time: 0,
   }
 }
@@ -378,7 +452,7 @@ pub fn vault_tx(
     inputs: [
       Input { output_reference: state_ref, output: state_utxo(a, u, st_in) },
     ],
-    reference_inputs: [settings_input(s)],
+    reference_inputs: [settings_input(s), minswap_pool(), sundae_pool()],
     outputs: [state_utxo(a2, u2, st_out)],
     validity_range: interval.between(lo, hi),
     fee: 200_000,

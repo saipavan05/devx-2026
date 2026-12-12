@@ -5,6 +5,7 @@ import { constantProductOut, quote } from "./maths.js";
 import { fromKoios, parseBookOrders, parseMinswapPool, parseSundaePool, type KoiosUtxo } from "./parse.js";
 import { DeterministicStrategy, pairedLimitHolds, pairedNet, planArbitrage, planOpen } from "./strategy.js";
 import { DEFAULT_CONFIG, type Leg, type Limits, type Snapshot } from "./types.js";
+import { withinBand } from "../vault.js";
 
 const load = (name: string) =>
   (JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")) as KoiosUtxo[]).map(fromKoios);
@@ -84,6 +85,19 @@ describe("F2 sizing", () => {
     const d = planOpen(snap(), lim(), DEFAULT_CONFIG);
     expect(d.kind).toBe("none");
     expect(d.reason).toMatch(/round trip/);
+  });
+
+  it("keeps every limit inside the vault's price band, and stays out when the band is tighter than its slippage", () => {
+    const d = planOpen(snap(), easy, cheap);
+    if (d.kind !== "open") throw new Error(d.reason);
+    const [buy, sell] = d.legs;
+    expect(withinBand(buy.minReceive, quote(sundae, "adaToUsd", buy.offer), easy.maxPriceDeviationBps)).toBe(true);
+    expect(withinBand(sell.minReceive, quote(minswap, "usdToAda", sell.offer), easy.maxPriceDeviationBps)).toBe(true);
+    expect(planOpen(snap(), { ...easy, maxPriceDeviationBps: 40n }, cheap).kind).toBe("none");
+  });
+
+  it("needs room for two legs in a window", () => {
+    expect(planOpen(snap(), { ...easy, maxLegsPerWindow: 1n }, cheap).reason).toMatch(/max_legs_per_window/);
   });
 
   it("refuses when a batcher fee is above the Settings maximum or the loss budget is spent", () => {

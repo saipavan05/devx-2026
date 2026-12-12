@@ -1,4 +1,5 @@
 // The deterministic strategy: find the gap after fees, size it inside the vault's limits.
+import { withinBand } from "../vault.js";
 import { booksDecision } from "./books.js";
 import { maxInput, quote } from "./maths.js";
 import {
@@ -21,7 +22,7 @@ const ORDER_MIN_ADA = 2_000_000n;
 const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
 const min = (...xs: bigint[]) => xs.reduce((m, x) => (x < m ? x : m));
 
-// --- Paired-limit rule (spec/vault.md, Open rule 4) ----------------
+// --- Paired-limit rule (spec/vault.md, Open rule 5) ----------------
 
 /** Net per asset if every leg fills at exactly its limit; lovelace includes batcher fees. */
 export function pairedNet(legs: readonly Leg[]): { ada: bigint; usd: bigint } {
@@ -83,12 +84,18 @@ function planPair(buy: Pool, sell: Pool, s: Snapshot, l: Limits, c: StrategyConf
     return { legs, ...pairedNet(legs) };
   };
   const best = build(argmax(1n, xMax, (x) => build(x).ada));
-  return pairedLimitHolds(best.legs, l) ? best : null;
+  // The vault refuses a limit outside its band around the pool's output for the leg's size.
+  const [a, b] = best.legs;
+  const inBand =
+    withinBand(a.minReceive, quote(buy, "adaToUsd", a.offer), l.maxPriceDeviationBps) &&
+    withinBand(b.minReceive, quote(sell, "usdToAda", b.offer), l.maxPriceDeviationBps);
+  return inBand && pairedLimitHolds(best.legs, l) ? best : null;
 }
 
 export function planOpen(s: Snapshot, l: Limits, c: StrategyConfig = DEFAULT_CONFIG): Decision {
   const { minswap, sundae, vault } = s;
   if (!minswap || !sundae) return { kind: "none", reason: "a pool is missing from the snapshot" };
+  if (l.maxLegsPerWindow < 2n) return { kind: "none", reason: "max_legs_per_window leaves no room for a pair" };
   const span = min(c.windowMs, l.maxWindowMs - c.validityMs);
   if (span <= 0n) return { kind: "none", reason: "max_window_ms leaves no room for a window" };
   const windowEnd = s.now + span;

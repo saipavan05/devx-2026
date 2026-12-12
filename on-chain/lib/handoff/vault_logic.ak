@@ -22,7 +22,7 @@ use contracts_library/smart_wallet/withdrawal_scripts/asset_list_logic.{
 use contracts_library/smart_wallet/withdrawal_scripts/recipient_datum_logic.{
   DataCheck, data_satisfies, payout_datums_valid,
 }
-use handoff/dex.{leg_terms}
+use handoff/dex.{Pool, find_pool, leg_terms, pool_out, pool_price}
 use handoff/types.{
   Arbitrage, AssetClass, Cancel, ChargeFees, Deposit, Merge, MinswapV2, Open,
   Sundae, VaultAction, VaultSettings, VaultSettingsDatum, VaultState, Venue,
@@ -35,13 +35,16 @@ pub const share_name: AssetName = "HPS"
 
 pub const ord_name: AssetName = "ORD"
 
-/// Longest validity range of a transaction that closes the books, so the
-/// withdrawal window it sets cannot be pushed far into the future.
-pub const max_close_validity_ms = 900_000
+/// Longest validity range of an Open or of a transaction that closes the
+/// books, so neither the window nor the withdrawal window it sets can be
+/// pushed far into the future.
+pub const max_validity_ms = 900_000
 
 pub const year_ms = 31_536_000_000
 
-pub const growth_scale = 1_000_000
+/// Shares outstanding are 0 or at least this many, so a sole holder cannot
+/// shrink the supply to a few shares and re-price them with a donation.
+pub const min_shares = 1_000_000
 
 pub type Params {
   settings_policy: PolicyId,
@@ -58,10 +61,41 @@ pub fn is_state(output: Output, own_hash: PolicyId) -> Bool {
   )
 }
 
-pub fn read_settings(tx: Transaction, p: Params) -> VaultSettings {
+fn settings_unchecked(tx: Transaction, p: Params) -> VaultSettings {
   let datum = get_settings_datum(tx, p.settings_policy, p.settings_name)
   expect wrapped: VaultSettingsDatum = datum.current
   wrapped.settings
+}
+
+pub fn read_settings(tx: Transaction, p: Params) -> VaultSettings {
+  let s = settings_unchecked(tx, p)
+  // A bad value here would block every close or widen the band past use.
+  expect and {
+      s.period_ms > 0,
+      s.max_loss_per_period >= 0,
+      s.max_price_deviation_bps <= 1_000,
+      s.max_legs_per_window >= 2,
+      list.all(
+        s.venues,
+        fn(v) {
+          when v.2nd is {
+            Sundae { price_num, price_den, .. } -> price_num > 0 && price_den > 0
+            _ -> True
+          }
+        },
+      ),
+    }
+  s
+}
+
+fn token_class(p: Params) -> AssetClass {
+  AssetClass { policy: p.token_policy, name: p.token_name }
+}
+
+/// The pool `venue` trades on, which the transaction must reference.
+fn venue_pool(tx: Transaction, venue: Venue, p: Params) -> Pool {
+  expect Some(pool) = find_pool(venue, tx.reference_inputs, token_class(p))
+  pool
 }
 
 /// Every quantity in `b` is matched or exceeded in `a`.
@@ -171,9 +205,18 @@ type Book {
   /// Per asset, what the legs return at their limits less what they take.
   net_lovelace: Int,
   net_token: Int,
-  /// Mediant of the legs' limit prices, tUSD per lovelace.
+  /// Spot price of the first leg's pool, tUSD per lovelace.
   price_num: Int,
   price_den: Int,
+}
+
+/// `limit` lies within `bps` of `expected`.
+pub fn within_band(limit: Int, expected: Int, bps: Int) -> Bool {
+  and {
+    expected > 0,
+    limit * 10_000 >= expected * ( 10_000 - bps ),
+    limit * 10_000 <= expected * ( 10_000 + bps ),
+  }
 }
 
 fn open_book(
@@ -193,6 +236,18 @@ fn open_book(
         Some(venue) -> {
           expect InlineDatum(raw) = o.datum
           let t = leg_terms(venue, raw, own_hash, token)
+          let pool = venue_pool(tx, venue, p)
+          let ada_in = t.offer_lovelace > 0
+          let expected =
+            pool_out(
+              pool,
+              ada_in,
+              if ada_in {
+                t.offer_lovelace
+              } else {
+                t.offer_token
+              },
+            )
           let held_lovelace = assets.lovelace_of(o.value)
           let held_token = token_of(o.value, p)
           expect and {
@@ -202,10 +257,23 @@ fn open_book(
               t.fee <= settings.max_batcher_fee,
               held_lovelace >= t.offer_lovelace + t.fee,
               held_token >= t.offer_token,
+              // The limit is what the pool pays for this size, give or take
+              // the band.
+              within_band(
+                t.receive_lovelace + t.receive_token,
+                expected,
+                settings.max_price_deviation_bps,
+              ),
               when t.expiry is {
                 Some(e) -> e <= window_end
                 None -> True
               },
+            }
+          let (price_num, price_den) =
+            if book.legs == 0 {
+              pool_price(pool)
+            } else {
+              (book.price_num, book.price_den)
             }
           Book {
             legs: book.legs + 1,
@@ -213,8 +281,8 @@ fn open_book(
             held_token: book.held_token + held_token,
             net_lovelace: book.net_lovelace + t.receive_lovelace - t.offer_lovelace - t.fee,
             net_token: book.net_token + t.receive_token - t.offer_token,
-            price_num: book.price_num + t.offer_token + t.receive_token,
-            price_den: book.price_den + t.offer_lovelace + t.receive_lovelace,
+            price_num,
+            price_den,
           }
         }
       }
@@ -222,21 +290,39 @@ fn open_book(
   )
 }
 
+/// A window's result in lovelace, with tUSD valued at `num / den` tUSD per
+/// lovelace, rounded down.
+pub fn window_result(w: Window, a2: Int, u2: Int, num: Int, den: Int) -> Int {
+  ( ( a2 - w.start_lovelace ) * num + ( u2 - w.start_token ) * den ) / num
+}
+
+/// Every venue's pool price at close. Each pool must be referenced, so the
+/// closer cannot choose which one values the window.
+fn close_prices(tx: Transaction, settings: VaultSettings, p: Params) -> List<(Int, Int)> {
+  list.map(settings.venues, fn(v) { pool_price(venue_pool(tx, v.2nd, p)) })
+}
+
 /// The state after the books close at `t0`..`t1` with the state output
-/// holding `a2` lovelace and `u2` tUSD.
+/// holding `a2` lovelace and `u2` tUSD. The window is valued at the lowest
+/// result over Open's price and every venue's price at close. Batcher fees
+/// paid are already in `a2`.
 fn close_books(
   state_in: VaultState,
   settings: VaultSettings,
+  prices: List<(Int, Int)>,
   a2: Int,
   u2: Int,
   t0: Int,
   t1: Int,
 ) -> VaultState {
   expect Some(w) = state_in.window
-  expect t1 - t0 <= max_close_validity_ms
-  let result = (
-    ( a2 - w.start_lovelace ) * w.price_num + ( u2 - w.start_token ) * w.price_den
-  ) / w.price_num
+  expect t1 - t0 <= max_validity_ms
+  let result =
+    list.foldl(
+      prices,
+      window_result(w, a2, u2, w.price_num, w.price_den),
+      fn(price, r) { math.min(r, window_result(w, a2, u2, price.1st, price.2nd)) },
+    )
   let loss = math.max(-result, 0)
   let p_end = ( t1 / settings.period_ms + 1 ) * settings.period_ms
   // A period earlier than the stored one is charged to the stored one.
@@ -274,26 +360,27 @@ fn settle(
   tx: Transaction,
 ) -> Bool {
   let vault_cred = Script(own_hash)
-  let (total, k, live) = list.foldl(
+  let (total, k, live, swept) = list.foldl(
     tx.inputs,
-    (assets.zero, 0, 0),
+    (assets.zero, 0, 0, 0),
     fn(i, acc) {
-      let (total, k, live) = acc
+      let (total, k, live, swept) = acc
       let value = i.output.value
       let ord = assets.quantity_of(value, own_hash, ord_name)
       if i.output.address.payment_credential == vault_cred {
-        (assets.merge(total, value), k + ord, live)
+        (assets.merge(total, value), k + ord, live, swept + 1)
       } else if ord != 0 {
-        (assets.merge(total, value), k + ord, live + 1)
+        (assets.merge(total, value), k + ord, live + 1, swept)
       } else {
-        (total, k, live)
+        (total, k, live, swept)
       }
     },
   )
   let pending = state_in.pending - k
   let closes = state_in.pending > 0 && pending == 0
   let authorised = if cancel {
-    let settings = read_settings(tx, p)
+    // Unchecked, so legs can come home while Settings are being repaired.
+    let settings = settings_unchecked(tx, p)
     signed_by_agent(tx, settings) || when state_in.window is {
       Some(w) ->
         when tx.validity_range.lower_bound.bound_type is {
@@ -306,9 +393,11 @@ fn settle(
     live == 0
   }
   let expected = if closes {
+    let settings = read_settings(tx, p)
     close_books(
       state_in,
-      read_settings(tx, p),
+      settings,
+      close_prices(tx, settings, p),
       assets.lovelace_of(out.value),
       token_of(out.value, p),
       lower_bound(tx),
@@ -319,6 +408,9 @@ fn settle(
   }
   and {
     authorised,
+    // Something besides the state comes back, so nobody can hold the state
+    // with empty Merges.
+    swept > 1 || live > 0,
     pending >= 0,
     own_mint == if k == 0 {
       []
@@ -358,7 +450,9 @@ pub fn validate_state(
       let da = a2 - a
       let du = u2 - u
       let ratio_ok = if s == 0 {
-        minted <= da
+        // One share per lovelace, so the first deposit cannot set a coarse
+        // share price.
+        minted == da && minted >= min_shares
       } else {
         minted * a <= da * s && ( u == 0 || minted * u <= du * s )
       }
@@ -369,6 +463,7 @@ pub fn validate_state(
         name == share_name,
         minted > 0,
         ratio_ok,
+        da >= settings.min_deposit_lovelace,
         value_geq(out.value, in_value),
         a2 <= settings.deposit_cap,
         state_out == VaultState { ..state_in, shares: s + minted },
@@ -388,6 +483,7 @@ pub fn validate_state(
         name == share_name,
         b > 0,
         b <= s,
+        s - b == 0 || s - b >= min_shares,
         value_geq(out.value, required),
         state_out == VaultState { ..state_in, shares: s - b },
       }
@@ -421,8 +517,15 @@ pub fn validate_state(
         state_in.pending == 0,
         t0 >= state_in.trade_after,
         t0 >= state_in.halted_until,
+        t1 - t0 <= max_validity_ms,
         book.legs >= 2,
+        book.legs <= settings.max_legs_per_window,
         own_mint == [Pair(ord_name, book.legs)],
+        // Every venue's pool is referenced, as the close will need.
+        list.all(
+          settings.venues,
+          fn(v) { find_pool(v.2nd, tx.reference_inputs, token_class(p)) != None },
+        ),
         // Every output at a venue satisfies that venue's datum rule.
         payout_datums_valid(
           tx,
@@ -440,7 +543,7 @@ pub fn validate_state(
             }
           },
         ),
-        w.window_end <= t1 + settings.max_window_ms,
+        w.window_end <= t0 + settings.max_window_ms,
         // Paired-limit rule: if every leg fills at its limits, nothing is lost
         // and one asset gains at least its minimum profit.
         book.net_lovelace >= 0,
@@ -476,20 +579,17 @@ pub fn validate_state(
       let settings = read_settings(tx, p)
       let s = state_in.shares
       let t = lower_bound(tx)
-      let (f_mgmt, f_perf, new_hwm) = fee_shares(
-        s,
-        a,
-        u,
-        t - state_in.last_fee_time,
-        state_in.hwm,
-        settings.mgmt_fee_bps,
-        settings.perf_fee_bps,
-      )
-      let f = f_mgmt + f_perf
-      let mint_ok = if f == 0 {
-        own_mint == []
-      } else {
-        own_mint == [Pair(share_name, f)] && list.any(
+      let f =
+        fee_shares(s, t - state_in.last_fee_time, settings.mgmt_fee_bps)
+      and {
+        no_marked_inputs(tx, own_hash),
+        state_in.pending == 0,
+        s > 0,
+        t >= state_in.last_fee_time,
+        // A zero charge would reset the fee clock for free.
+        f > 0,
+        own_mint == [Pair(share_name, f)],
+        list.any(
           tx.outputs,
           fn(o) {
             o.address == settings.fee_recipient && assets.quantity_of(
@@ -498,59 +598,17 @@ pub fn validate_state(
               share_name,
             ) >= f
           },
-        )
-      }
-      and {
-        no_marked_inputs(tx, own_hash),
-        state_in.pending == 0,
-        s > 0,
-        t >= state_in.last_fee_time,
-        // A zero charge may only set the first high-water mark; otherwise
-        // anyone could reset the fee clock for free.
-        f > 0 || state_in.hwm == 0,
-        mint_ok,
+        ),
         value_geq(out.value, in_value),
-        state_out == VaultState {
-          ..state_in,
-          shares: s + f,
-          hwm: new_hwm,
-          last_fee_time: t,
-        },
+        state_out == VaultState { ..state_in, shares: s + f, last_fee_time: t },
       }
     }
   }
 }
 
-/// Growth per share: `isqrt(a * u) * growth_scale / s`, 0 when either side is
-/// empty.
-pub fn growth(s: Int, a: Int, u: Int) -> Int {
-  if s <= 0 || a <= 0 || u <= 0 {
-    0
-  } else {
-    expect Some(root) = math.sqrt(a * u)
-    root * growth_scale / s
-  }
-}
-
-pub fn fee_shares(
-  s: Int,
-  a: Int,
-  u: Int,
-  elapsed: Int,
-  hwm: Int,
-  mgmt_bps: Int,
-  perf_bps: Int,
-) -> (Int, Int, Int) {
-  let f_mgmt = s * mgmt_bps * elapsed / ( 10_000 * year_ms )
-  let g = growth(s, a, u)
-  if hwm > 0 && g > hwm && perf_bps > 0 && perf_bps < 10_000 {
-    // Fee fraction p = perf_bps * (g - hwm) / (10000 * g); shares s*p/(1-p).
-    let p_num = perf_bps * ( g - hwm )
-    let p_den = 10_000 * g
-    (f_mgmt, s * p_num / ( p_den - p_num ), g)
-  } else {
-    (f_mgmt, 0, math.max(hwm, g))
-  }
+/// Management fee in shares for `elapsed` ms at `mgmt_bps` a year.
+pub fn fee_shares(s: Int, elapsed: Int, mgmt_bps: Int) -> Int {
+  s * mgmt_bps * elapsed / ( 10_000 * year_ms )
 }
 
 /// A vault UTxO without the thread NFT (a return or a stray) may be spent only
@@ -581,8 +639,12 @@ pub fn validate_init(
   and {
     list.any(tx.inputs, fn(i) { i.output_reference == seed }),
     dict.to_pairs(assets.tokens(tx.mint, own_hash)) == [Pair(thread_name, 1)],
+    // No stake part: nobody else collects rewards on the pool's ADA.
+    out.address == address.from_script(own_hash),
     out.reference_script == None,
-    state.last_fee_time >= 0,
+    // The fee clock starts at Init.
+    state.last_fee_time >= lower_bound(tx),
+    state.last_fee_time <= upper_bound(tx),
     state == VaultState {
       shares: 0,
       pending: 0,
@@ -591,7 +653,6 @@ pub fn validate_init(
       period_loss: 0,
       halted_until: 0,
       trade_after: 0,
-      hwm: 0,
       last_fee_time: state.last_fee_time,
     },
     clean_value(out.value, own_hash, p),
