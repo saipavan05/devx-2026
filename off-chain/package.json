@@ -30,6 +30,8 @@
     "typecheck": "tsc --noEmit",
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
+    "red-team": "tsx src/scripts/red-team.ts",
+    "simulator": "tsx src/scripts/simulator.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests --no-file-parallelism"
   },
