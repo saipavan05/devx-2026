@@ -1,0 +1,36 @@
+[
+  {
+    "_note": "Synthetic, Koios shape: no order_book orders exist on preprod. A sells ADA at ask 0.50 tUSD/ADA, holds 20 ADA.",
+    "tx_hash": "aa00000000000000000000000000000000000000000000000000000000000001",
+    "tx_index": 0,
+    "address": "addr_test1wpyl6xn4hyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "value": "22000000",
+    "inline_datum": { "value": { "constructor": 0, "fields": [
+      { "constructor": 0, "fields": [{ "bytes": "11111111111111111111111111111111111111111111111111111111" }] },
+      { "constructor": 0, "fields": [{ "bytes": "" }, { "bytes": "" }] },
+      { "constructor": 0, "fields": [{ "bytes": "2683585ff7507ed47ab20d4343a30bd656bed81d8e9c510ffed820b0" }, { "bytes": "74555344" }] },
+      { "int": 500000 }, { "int": 1000000 },
+      { "int": 400000 }, { "int": 1000000 },
+      { "constructor": 1, "fields": [] }
+    ] } },
+    "asset_list": null,
+    "is_spent": false
+  },
+  {
+    "_note": "B buys ADA at bid 0.60 tUSD/ADA (ask 0.70), holds 30 tUSD.",
+    "tx_hash": "bb00000000000000000000000000000000000000000000000000000000000002",
+    "tx_index": 1,
+    "address": "addr_test1wpyl6xn4hyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "value": "2000000",
+    "inline_datum": { "value": { "constructor": 0, "fields": [
+      { "constructor": 0, "fields": [{ "bytes": "22222222222222222222222222222222222222222222222222222222" }] },
+      { "constructor": 0, "fields": [{ "bytes": "" }, { "bytes": "" }] },
+      { "constructor": 0, "fields": [{ "bytes": "2683585ff7507ed47ab20d4343a30bd656bed81d8e9c510ffed820b0" }, { "bytes": "74555344" }] },
+      { "int": 700000 }, { "int": 1000000 },
+      { "int": 600000 }, { "int": 1000000 },
+      { "constructor": 1, "fields": [] }
+    ] } },
+    "asset_list": [{ "policy_id": "2683585ff7507ed47ab20d4343a30bd656bed81d8e9c510ffed820b0", "asset_name": "74555344", "quantity": "30000000", "decimals": 0, "fingerprint": "x" }],
+    "is_spent": false
+  }
+]
