@@ -1,35 +1,44 @@
 # Handoff Protocol
 
-Handoff Protocol is a guarded vault on Cardano. Depositors pool ADA and a test
-token, tUSD. A trading agent trades the pool, but it never holds the pool's
-money, and the limits on what it may do are enforced by the vault's Cardano
-script rather than by the agent. An agent that is wrong, or whose key is
-stolen, can still trade badly within its limits. A trade cannot move vault
-value to the agent or to an unapproved place, and once its losses in a period
-pass the loss budget, trading halts until the period ends.
+A guarded vault on Cardano. Depositors pool ADA and a test token, tUSD, a
+trading agent trades the pool, and the vault's script, not the agent, enforces
+the limits on every trade.
 
-On the preprod demo one test key is the agent, the Settings operator and the
-fee recipient, and Settings changes apply at once, so whoever holds that key
-could also change the limits. Separate keys and a real wait before changes
-apply are part of the path to mainnet
-([decisions and limitations](docs/decisions-and-limitations.md)).
+**Live demo:** <https://handoff-protocol.vercel.app>, reading the deployed
+vault on Cardano preprod. All amounts on preprod are test tokens.
 
-The agent in this repository is rule-based. Its decision step is a single
-interface, so a language model could take its place behind the same on-chain
-limits. That call is synchronous today, so a model behind it would need an
-asynchronous version of the interface.
+## Why it matters
 
-Both trading features ran on Cardano preprod against the current script, and
-both made a profit: 9.6 ADA from one order-book arbitrage, and 7.86 ADA plus
-0.50 tUSD from one pair of orders at Minswap V2 and SundaeSwap. The price gap
-traded on preprod exists because we created the test token and both pools
-ourselves; it is not a market finding. Likewise, the two crossing orders the
-arbitrage took were posted by our own market simulator from a second test
-wallet. Section [Results on preprod](#results-on-preprod)
-gives the transactions.
+- **Holders take part in strategies they could not run alone.** Arbitrage
+  across DEXes needs bots, funds in the right place and constant watching.
+  Here holders pool their funds and one agent trades for all of them. Every
+  share is the same slice of the pool, so a gain is shared by every holder.
+- **The agent can trade the pool but cannot take it.** Every order pays back
+  only to the vault, the orders out at once are capped in size and priced
+  within a band of the venues' own pool prices, an arbitrage must leave the
+  pool no poorer, and once a period's losses pass the loss budget, trading
+  halts until the period ends. An agent that is wrong, or whose key
+  is stolen, can still trade badly within these limits, but it cannot move
+  vault value to itself or to an unapproved place.
+- **Cardano's DEXes gain an active trader.** Buying ADA where it is cheap and
+  selling it where it is dear brings the venues' prices closer, and two
+  crossing orders on the order book are filled in one transaction. This is
+  the work of a market maker, funded by many holders together.
+- **The same guardrails can hold an AI model.** The agent in this repository
+  is rule-based, and its decision step is a single interface, so a language
+  model could take its place behind the same on-chain limits. That call is
+  synchronous today, so a model behind it would need an asynchronous version
+  of the interface.
 
-The frontend is live at <https://handoff-protocol.vercel.app>, reading the
-deployed vault on preprod.
+Note: On the preprod demo one test key is the agent, the Settings operator
+and the fee recipient, and Settings changes apply at once, so whoever holds
+that key could also change the limits. Separate keys and a real wait before
+changes apply are part of the path to mainnet
+([decisions and limitations](docs/decisions-and-limitations.md)). Both
+trading features ran on preprod and made a profit, but the price gap exists
+because we created the test token and both pools, and the crossing orders
+were posted by our own market simulator, so the gains are not a market
+finding. [Results on preprod](#results-on-preprod) gives the transactions.
 
 ## At a glance
 
