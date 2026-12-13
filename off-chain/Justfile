@@ -56,5 +56,19 @@ create token lovelace: _install
 redeem txhash: _install
     npx tsx src/cli.ts redeem {{txhash}}
 
+# Deploy the vault to preprod (resumable; `--fresh` starts over) and write
+# ../deployments/preprod.json. Provider: Demeter when DEMETER_BLOCKFROST_URL and
+# DEMETER_BLOCKFROST_KEY are in .env, else Koios. The wallet's mnemonic is the
+# variable AGENT_MNEMONIC_ENV names, in the environment or in AGENT_ENV_FILE.
+deploy-preprod *args: _install
+    @npm run --silent bundle-blueprint
+    INDEXER_URL= npx tsx src/scripts/deploy.ts {{args}}
+
+# Run the agent on the preprod deployment for <ticks> ticks (both venues).
+# `just agent-preprod 1 --dry-run` decides and logs without submitting.
+agent-preprod ticks="1" *args: _install
+    @npm run --silent bundle-blueprint
+    INDEXER_URL= AGENT_SUNDAE=preprod AGENT_VAULT_PARAMS=../deployments/preprod.json npx tsx src/agent/run.ts --ticks {{ticks}} {{args}}
+
 clean:
     @rm -rf node_modules dist

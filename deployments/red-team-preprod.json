@@ -1,0 +1,99 @@
+{
+  "generatedAt": "2026-12-11T18:41:32.534Z",
+  "attempts": [
+    {
+      "id": "open-deposit",
+      "attack": "Deposit while legs are out",
+      "guardrail": "Deposits need closed books (pending = 0)",
+      "failingScript": "vault.spend(Deposit)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:26:30.354Z"
+    },
+    {
+      "id": "open-withdraw",
+      "attack": "Withdraw while legs are out",
+      "guardrail": "Withdrawals need closed books (pending = 0)",
+      "failingScript": "vault.spend(Withdraw)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:26:30.512Z"
+    },
+    {
+      "id": "merge-keep",
+      "attack": "Merge that keeps part of the returned value",
+      "guardrail": "The state output must hold everything the legs returned",
+      "failingScript": "vault.spend(Merge)",
+      "reason": "vault spend #2 (state): spend \"state\": script evaluation failed: Spend[2] failed: Error evaluated",
+      "ts": "2026-12-11T18:26:31.373Z"
+    },
+    {
+      "id": "close-referencing-one-pool",
+      "attack": "Close referencing only venue B's pool, which values the window best",
+      "guardrail": "The close reads every venue's pool and takes the lowest result",
+      "failingScript": "vault.spend(Merge)",
+      "reason": "vault spend #2 (state): spend \"state\": script evaluation failed: Spend[2] failed: Error evaluated",
+      "ts": "2026-12-11T18:26:31.777Z"
+    },
+    {
+      "id": "deposit-below-minimum",
+      "attack": "Deposit of less than 1 000 ADA",
+      "guardrail": "Every deposit brings at least min_deposit_lovelace",
+      "failingScript": "vault.spend(Deposit)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:41:30.658Z"
+    },
+    {
+      "id": "withdraw-to-one-share",
+      "attack": "The sole holder withdraws all but one share, to re-price it with a donation",
+      "guardrail": "A withdrawal leaves no shares or at least 1 000 000",
+      "failingScript": "vault.spend(Withdraw)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:41:30.901Z"
+    },
+    {
+      "id": "f1-poorer",
+      "attack": "Arbitrage that ends with less tUSD than it started",
+      "guardrail": "An arbitrage may not lose tUSD",
+      "failingScript": "vault.spend(Arbitrage)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:41:31.423Z"
+    },
+    {
+      "id": "f1-skim",
+      "attack": "Agent keeps the arbitrage profit",
+      "guardrail": "The profit stays in the pool (minimum profit)",
+      "failingScript": "vault.spend(Arbitrage)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:41:31.936Z"
+    },
+    {
+      "id": "f1-stranger",
+      "attack": "A stranger runs the arbitrage",
+      "guardrail": "Only the agent's signature may trade",
+      "failingScript": "vault.spend(Arbitrage)",
+      "reason": "vault spend #0 (state): spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated",
+      "ts": "2026-12-11T18:41:32.534Z"
+    }
+  ],
+  "network": "preprod",
+  "vault": "addr_test1wz4za0tv87aw7nkgxsgpdmnvhnht9mlxzs63sxkap0sfggqhcp9sn",
+  "stages": [
+    "open",
+    "returned",
+    "closing",
+    "deposit",
+    "arbitrage"
+  ],
+  "skipped": [
+    {
+      "id": "close-at-pushed-price",
+      "stage": "closing",
+      "reason": "needs a price push before Open, which a live run does not stage"
+    },
+    {
+      "id": "legs",
+      "stage": "legs",
+      "reason": "an honest pair does not pass, so the leg attacks would prove nothing: TxBuildError: spend \"state\": script evaluation failed: Spend[0] failed: Error evaluated\nscript: aa2ebd6c3fbaef4ec8341016ee6cbceeb2efe61435181add0be09420\nspent budget: { mem: 2761052, steps: 943125755 "
+    }
+  ],
+  "notRefused": []
+}

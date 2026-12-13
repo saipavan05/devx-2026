@@ -53,6 +53,8 @@ export class BlockfrostSource implements MarketSource {
 
   private async get<T>(path: string): Promise<T> {
     const r = await fetch(`${this.base}${path}`, { headers: { project_id: this.key } });
+    // An address or asset never seen on chain is a 404, not an error.
+    if (r.status === 404) return [] as T;
     if (!r.ok) throw new Error(`Blockfrost ${path}: HTTP ${r.status}`);
     return (await r.json()) as T;
   }
@@ -90,7 +92,10 @@ export class BlockfrostSource implements MarketSource {
   }
 }
 
+/** Demeter when its Blockfrost-compatible port is set (unless AGENT_MARKET=koios), as the chain provider. */
 export function sourceFromEnv(env = process.env): MarketSource {
+  const demeter = (env.DEMETER_BLOCKFROST_URL ?? "").trim().replace(/\/+$/, "");
+  if (demeter && env.DEMETER_BLOCKFROST_KEY && env.AGENT_MARKET !== "koios") return new BlockfrostSource(env.DEMETER_BLOCKFROST_KEY.trim(), demeter);
   if (env.PROVIDER === "blockfrost") {
     if (!env.PROVIDER_KEY) throw new Error("PROVIDER=blockfrost needs PROVIDER_KEY");
     return new BlockfrostSource(env.PROVIDER_KEY);

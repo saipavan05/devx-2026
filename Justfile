@@ -33,6 +33,15 @@ test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
+# --- Preprod (not part of build or test) ---
+# Deploy the vault to preprod; resumable. See off-chain/Justfile.
+deploy-preprod *args: build-on-chain
+    @just -f off-chain/Justfile deploy-preprod {{args}}
+
+# Run the agent against the preprod deployment for <ticks> ticks.
+agent-preprod ticks="1" *args:
+    @just -f off-chain/Justfile agent-preprod {{ticks}} {{args}}
+
 # --- Aggregate tasks ---
 build: build-on-chain build-off-chain
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'

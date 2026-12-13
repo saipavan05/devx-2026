@@ -33,7 +33,10 @@ devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
 
-
 # devnet leftovers at the root
 /logs/
 /yaci-cli.history
+
+# Local copies of provider keys
+.env.*
+!.env.example

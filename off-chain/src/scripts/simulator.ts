@@ -2,7 +2,9 @@
 // vault's arbitrage has something to take, and swaps against the Minswap pool
 // so its price moves.
 //
-//   npx tsx src/scripts/simulator.ts [--once] [--interval <seconds>]
+//   npx tsx src/scripts/simulator.ts [--once] [--interval <seconds>] [--book-only]
+//
+// --book-only posts the crossing orders and places no pool swap.
 //
 // Wallet: SIM_MNEMONIC_ENV names the variable that holds the mnemonic, and
 // SIM_ENV_FILE is the env file that holds it. The mnemonic is never printed.
@@ -65,14 +67,18 @@ async function postCrossedOrders(ctx: HandoffContext, bookAddress: string, tusd:
     askNum, askDen, bidNum, bidDen,
     prevInput: null,
   });
-  const tx1 = await placeBookOrder(ctx, bookAddress, mk(1n, 1n, 1n, 2n), { lovelace: 5n * ADA, [unit]: 20n * ADA });
-  const tx2 = await placeBookOrder(ctx, bookAddress, mk(2n, 5n, 1n, 3n), { lovelace: 50n * ADA });
+  // One at a time: built together, both would select the same wallet inputs.
   const hashes: string[] = [];
-  for (const b of [tx1, tx2]) {
+  for (const [datum, value] of [
+    [mk(1n, 1n, 1n, 2n), { lovelace: 5n * ADA, [unit]: 20n * ADA }],
+    [mk(2n, 5n, 1n, 3n), { lovelace: 50n * ADA }],
+  ] as const) {
+    const b = await placeBookOrder(ctx, bookAddress, datum, value);
     await b.sign();
     await b.submit();
     await waitForTx(ctx.provider as never, b.txHash);
     hashes.push(b.txHash);
+    await new Promise((r) => setTimeout(r, 12_000)); // the wallet caches its UTxOs for 10 s
   }
   return hashes;
 }
@@ -150,7 +156,7 @@ async function preprodSwap(chain: Chain, wallet: MeshWallet, aToB: boolean, amou
 
 // --- Rounds ---------------------------------------------------------------------
 
-async function round(chain: Chain, wallet: MeshWallet, n: number): Promise<void> {
+async function round(chain: Chain, wallet: MeshWallet, n: number, bookOnly = false): Promise<void> {
   const id = readIdentity();
   const me = deserializeAddress(await wallet.getChangeAddress()).pubKeyHash;
   if (id) {
@@ -162,6 +168,7 @@ async function round(chain: Chain, wallet: MeshWallet, n: number): Promise<void>
   } else {
     say("no AGENT_VAULT_PARAMS: skipping order_book orders");
   }
+  if (bookOnly) return;
   if (chain.devnet) {
     const tusd = id ? { policy: id.vault.tokenPolicy, name: id.vault.tokenName } : null;
     if (!tusd) throw new Error("devnet swaps need AGENT_VAULT_PARAMS for the tUSD asset");
@@ -183,7 +190,7 @@ async function main(): Promise<void> {
   say(`${chain.devnet ? "devnet" : "preprod"}, wallet ${await wallet.getChangeAddress()}`);
   for (let n = 0; ; n++) {
     try {
-      await round(chain, wallet, n);
+      await round(chain, wallet, n, args.includes("--book-only"));
     } catch (e) {
       say(`round ${n} failed: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
       if (once) process.exitCode = 1;

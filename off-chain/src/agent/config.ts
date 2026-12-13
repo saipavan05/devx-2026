@@ -1,18 +1,19 @@
 // Where the vault view and limits come from: the Settings and state UTxOs, read through
 // a Mesh provider and decoded by vault.ts. `EnvVaultSource` is a file stand-in for dry runs.
 import { readFileSync } from "node:fs";
-import {
-  BlockfrostProvider,
-  KoiosProvider,
-  type NetworkInput,
-  type TxWallet,
-  YaciProvider,
-} from "@meshsdk/core";
+import { type NetworkInput, type TxWallet, YaciProvider } from "@meshsdk/core";
+import type { UTxO } from "@meshsdk/core";
 import type { GiftCardProvider } from "../contract.js";
+import type { Deployment } from "../deployment.js";
+import { minswapCancelSpend } from "../dex/minswap.js";
+import { minswapPool, type PoolFetchers, sundaePool } from "../dex/pools.js";
+import { type SundaeDeployment, SUNDAE_PREPROD } from "../dex/sundae.js";
 import { type HandoffContext, HandoffVault, type ScriptRefs, VaultSettingsInstance } from "../handoff.js";
 import { resolveNetwork } from "../node.js";
+import { preprodProvider } from "../provider.js";
 import type { SettingsDeployment } from "../settings.js";
-import type { VaultParams } from "../vault.js";
+import type { AssetClass, VaultParams } from "../vault.js";
+import { type Routes, sundaeRoute } from "./executor.js";
 import type { Limits, VaultView } from "./types.js";
 
 export interface VaultSource {
@@ -119,7 +120,7 @@ export class ChainVaultSource implements VaultSource {
 
 export type Chain = { provider: GiftCardProvider; network: NetworkInput; networkId: 0 | 1; devnet: boolean };
 
-/** Devnet when INDEXER_URL is set; else Blockfrost (PROVIDER=blockfrost + PROVIDER_KEY) or Koios on preprod (KOIOS_KEY optional). */
+/** Devnet when INDEXER_URL is set; else preprod through `preprodProvider` (Demeter, or keyless Koios). */
 export async function chainFromEnv(env = process.env): Promise<Chain> {
   const indexer = (env.INDEXER_URL ?? "").trim();
   if (indexer) {
@@ -131,16 +132,18 @@ export async function chainFromEnv(env = process.env): Promise<Chain> {
     );
     return { provider, network, networkId: 0, devnet: true };
   }
-  if (env.PROVIDER === "blockfrost") {
-    if (!env.PROVIDER_KEY) throw new Error("PROVIDER=blockfrost needs PROVIDER_KEY");
-    return { provider: new BlockfrostProvider(env.PROVIDER_KEY), network: "preprod", networkId: 0, devnet: false };
-  }
-  const koios = env.KOIOS_KEY ? new KoiosProvider("preprod", env.KOIOS_KEY) : new KoiosProvider("https://preprod.koios.rest/api/v1");
-  return { provider: koios, network: "preprod", networkId: 0, devnet: false };
+  return { provider: preprodProvider(env).provider, network: "preprod", networkId: 0, devnet: false };
 }
 
 /** What AGENT_VAULT_PARAMS (a JSON file) names: the Settings deployment, the vault's parameters and its reference scripts. */
-export type VaultIdentity = { settings: SettingsDeployment; vault: VaultParams; scriptRefs?: ScriptRefs };
+export type VaultIdentity = {
+  settings: SettingsDeployment;
+  vault: VaultParams;
+  scriptRefs?: ScriptRefs;
+  /** Present in deployments/preprod.json: the live venues. */
+  venues?: Deployment["venues"];
+  orderBookHash?: string;
+};
 
 /**
  * The vault the agent works on. `wallet` pays and signs; a read-only run
@@ -153,4 +156,40 @@ export function openVault(chain: Chain, id: VaultIdentity, wallet?: TxWallet): H
 
 export function readIdentity(path = process.env.AGENT_VAULT_PARAMS): VaultIdentity | null {
   return path ? (JSON.parse(readFileSync(path, "utf8")) as VaultIdentity) : null;
+}
+
+/**
+ * Routes and live pools for the venues of a deployment: Minswap always, Sundae
+ * when AGENT_SUNDAE=preprod.
+ */
+export function venuesFromDeployment(chain: Chain, venues: Deployment["venues"], token: AssetClass, env = process.env): { routes: Routes; pools: PoolFetchers } {
+  const { minswap, sundae } = venues;
+  let orderRef: Promise<UTxO> | undefined;
+  const minswapRef = () =>
+    (orderRef ??= chain.provider.fetchUTxOs(minswap.orderScriptRef.txHash, minswap.orderScriptRef.outputIndex).then((us) => {
+      const u = us.find((x) => x.input.outputIndex === minswap.orderScriptRef.outputIndex);
+      if (!u) throw new Error("Minswap order script reference not found");
+      return u;
+    }));
+  const routes: Routes = {
+    minswap: { address: minswap.orderAddress, lpAsset: minswap.lpAsset, cancelSpend: async (leg) => minswapCancelSpend(leg, await minswapRef()) },
+  };
+  const pools: PoolFetchers = { minswap: () => minswapPool(chain.provider, minswap.lpAsset, token) };
+  if (env.AGENT_SUNDAE === "preprod") {
+    const curve = { priceNum: BigInt(sundae.priceNum), priceDen: BigInt(sundae.priceDen), feeBps: BigInt(sundae.feeBps) };
+    const deployment: SundaeDeployment = {
+      ...SUNDAE_PREPROD,
+      orderHash: sundae.orderHash,
+      orderRef: sundae.orderScriptRef,
+      config: sundae.config,
+      swapModule: sundae.swapModule,
+      fairnessModule: sundae.fairnessModule,
+      poolNft: sundae.poolNft,
+      curve,
+      budget: BigInt(sundae.budget),
+    };
+    routes.sundae = sundaeRoute(deployment, chain.networkId, sundae.orderAddress);
+    pools.sundae = () => sundaePool(chain.provider, sundae.poolNft, token, curve);
+  }
+  return { routes, pools };
 }

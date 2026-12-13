@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { deserializeAddress, MeshWallet, type UTxO } from "@meshsdk/core";
 import { parse as parseEnv } from "dotenv";
 import type { Chain } from "./config.js";
+import { type PoolFetchers, poolsFirst } from "../dex/pools.js";
 import { type SundaeDeployment, SUNDAE_PREPROD, sundaeCancelSpend, sundaeLeg } from "../dex/sundae.js";
 import type { BookFill, HandoffVault, LegSpec, LegSpend } from "../handoff.js";
 import type { AssetClass } from "../vault.js";
@@ -18,11 +19,14 @@ export type VenueRoute =
   | { kind?: "minswap"; address: string; lpAsset: AssetClass; cancelSpend: (leg: UTxO) => Promise<LegSpend> }
   | { kind: "sundae"; address: string; deployment: SundaeDeployment; cancelSpend: (leg: UTxO) => Promise<LegSpend> };
 
-/** The SundaeSwap v4 route: legs at its order script, cancelled through the vault's withdraw path. */
-export function sundaeRoute(deployment: SundaeDeployment = SUNDAE_PREPROD, networkId: 0 | 1 = 0): VenueRoute {
+/**
+ * The SundaeSwap v4 route: legs at its order script (at `address` when given,
+ * e.g. with the vault's stake part), cancelled through the vault's withdraw path.
+ */
+export function sundaeRoute(deployment: SundaeDeployment = SUNDAE_PREPROD, networkId: 0 | 1 = 0, address?: string): VenueRoute {
   return {
     kind: "sundae",
-    address: sundaeLeg({ adaIn: true, amount: 0n, minimumReceive: 0n }, deployment, networkId).venueAddress,
+    address: address ?? sundaeLeg({ adaIn: true, amount: 0n, minimumReceive: 0n }, deployment, networkId).venueAddress,
     deployment,
     cancelSpend: async (leg) => sundaeCancelSpend(leg, deployment),
   };
@@ -42,7 +46,7 @@ export async function walletFromEnv(chain: Chain, env = process.env): Promise<Me
   const name = env.AGENT_MNEMONIC_ENV;
   if (!name) throw new Error("AGENT_MNEMONIC_ENV (the name of the variable holding the mnemonic) is not set");
   const fromFile = env.AGENT_ENV_FILE ? parseEnv(readFileSync(env.AGENT_ENV_FILE)) : {};
-  const words = (env[name] ?? fromFile[name] ?? "").trim().split(/\s+/).filter(Boolean);
+  const words = (env[name] ?? fromFile[name] ?? "").trim().split(/[\s,]+/).filter(Boolean);
   if (words.length === 0) throw new Error(`${name} is empty or missing`);
   const wallet = new MeshWallet({
     networkId: chain.networkId,
@@ -77,6 +81,9 @@ export function routesFromEnv(env = process.env): Routes {
   };
 }
 
+/** How long an Open stays valid from the chain tip (the vault allows 15 minutes). */
+const OPEN_VALID_MS = 5 * 60_000;
+
 export class ChainExecutor implements Executor {
   /** `vault` is built with the agent wallet; `routes` has the venues the agent may use. */
   constructor(
@@ -84,6 +91,8 @@ export class ChainExecutor implements Executor {
     private readonly provider: Chain["provider"],
     private readonly agentKeyHash: string,
     private readonly routes: Routes,
+    /** Live pool fetchers; Open then prices against the first leg's pool first. */
+    private readonly pools?: PoolFetchers,
   ) {}
 
   static keyHashOf(address: string): string {
@@ -104,7 +113,10 @@ export class ChainExecutor implements Executor {
         return this.vault.arbitrage(this.agentKeyHash, await this.fills(d.fills));
       case "open": {
         const legs = d.legs.map((l) => this.leg(l));
-        return (await this.vault.open(this.agentKeyHash, legs, { windowEnd: d.windowEnd })).built;
+        if (this.pools) this.vault.usePools(poolsFirst(this.pools, d.legs[0]!.venue));
+        // Validity counts from the last block, which on preprod can be a minute
+        // old: 60 s let the node drop the Open before a block took it.
+        return (await this.vault.open(this.agentKeyHash, legs, { windowEnd: d.windowEnd, validForMs: OPEN_VALID_MS })).built;
       }
       case "merge":
         return this.vault.merge();
@@ -138,7 +150,8 @@ export class ChainExecutor implements Executor {
   private leg(l: Leg): LegSpec {
     const route = this.route(l.venue);
     if (route.kind === "sundae") {
-      return sundaeLeg({ adaIn: l.direction === "adaToUsd", amount: l.offer, minimumReceive: l.minReceive, budget: l.batcherFee }, route.deployment);
+      const leg = sundaeLeg({ adaIn: l.direction === "adaToUsd", amount: l.offer, minimumReceive: l.minReceive, budget: l.batcherFee }, route.deployment);
+      return { ...leg, venueAddress: route.address };
     }
     return {
       venueAddress: route.address,
