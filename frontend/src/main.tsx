@@ -12,6 +12,10 @@ import "./product.css";
 import "./r6.css";
 import "./r7.css";
 import "./r8.css";
+import "./r10.css";
+import "./r12.css";
+import "./r13.css";
+import "./r15.css";
 
 /** A render error shows a plain panel with a reload, never a blank page. */
 class Boundary extends Component<{ children: ReactNode }, { error: string | null }> {

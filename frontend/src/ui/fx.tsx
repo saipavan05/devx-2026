@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
+import { isCalm } from "./calm";
 
-// Motion helpers. Each one does nothing when the reader asks for reduced
+// R7 motion helpers. Each one does nothing when the reader asks for reduced
 // motion, and none of them hides a figure that is already on screen: reveals
 // apply only below the fold, and a counted figure starts from its final text.
 
-const still = () => typeof window === "undefined" || !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = () => typeof window === "undefined" || isCalm();
 
 /** What fades and rises in as it scrolls into view. */
 const REVEAL = [
@@ -36,12 +37,12 @@ export function useReveal(id: string) {
           const el = e.target as HTMLElement;
           io.unobserve(el);
           const k = Math.min(i++, 6);
-          el.style.setProperty("--fx-i", String(k));
-          el.dataset.fx = "in";
+          el.style.setProperty("--r7-i", String(k));
+          el.dataset.r7 = "in";
           // Hand the element back to its own transitions once it has arrived.
           window.setTimeout(() => {
-            delete el.dataset.fx;
-            el.style.removeProperty("--fx-i");
+            delete el.dataset.r7;
+            el.style.removeProperty("--r7-i");
           }, 800 + k * 80);
         }
       },
@@ -49,10 +50,10 @@ export function useReveal(id: string) {
     );
     const scan = () => {
       for (const el of host.querySelectorAll<HTMLElement>(REVEAL)) {
-        if (el.dataset.fxSeen) continue;
-        el.dataset.fxSeen = "1";
+        if (el.dataset.r7Seen) continue;
+        el.dataset.r7Seen = "1";
         if (el.getBoundingClientRect().top < window.innerHeight) continue;
-        el.dataset.fx = "wait";
+        el.dataset.r7 = "wait";
         io.observe(el);
       }
     };
@@ -67,7 +68,7 @@ export function useReveal(id: string) {
       mo.disconnect();
       io.disconnect();
       cancelAnimationFrame(raf);
-      for (const el of host.querySelectorAll<HTMLElement>("[data-fx]")) delete el.dataset.fx;
+      for (const el of host.querySelectorAll<HTMLElement>("[data-r7]")) delete el.dataset.r7;
     };
   }, [id]);
 }
@@ -113,6 +114,9 @@ const NUM = /^(.*?)([+\-−±]?)(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d+))?(.*)$/s;
  * It renders its final text; the count rewrites the same text node for 1.4 s (ease-out)
  * and always ends on that text. Text with no number is shown as it is.
  */
+/** How often a counted figure counts up again while it stays in view. */
+const REPLAY_MS = 10_000;
+
 export function Count({ v, className }: { v: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -126,33 +130,47 @@ export function Count({ v, className }: { v: string; className?: string }) {
     if (!Number.isFinite(target) || target === 0) return;
     const fmt = (x: number) => `${pre}${sign}${x.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}${post}`;
     let raf = 0;
+    let timer = 0;
+    let shown = false;
+    // Count up each time the figure comes into view, and again every 10 s while it stays
+    // there, so a reader who scrolls down later still sees it move.
+    const play = () => {
+      cancelAnimationFrame(raf);
+      // Hold the final width so the line around the figure does not move.
+      el.style.minWidth = `${el.getBoundingClientRect().width}px`;
+      const t0 = performance.now();
+      const tick = (t: number) => {
+        const p = Math.min(1, (t - t0) / 1400);
+        node.nodeValue = p < 1 ? fmt(target * (1 - (1 - p) ** 4)) : v;
+        if (p < 1) raf = requestAnimationFrame(tick);
+        else el.style.removeProperty("min-width");
+      };
+      raf = requestAnimationFrame(tick);
+    };
     const io = new IntersectionObserver(
       ([e]) => {
-        if (!e?.isIntersecting) return;
-        io.disconnect();
-        // Hold the final width so the line around the figure does not move.
-        el.style.minWidth = `${el.getBoundingClientRect().width}px`;
-        const t0 = performance.now();
-        const tick = (t: number) => {
-          const p = Math.min(1, (t - t0) / 1400);
-          node.nodeValue = p < 1 ? fmt(target * (1 - (1 - p) ** 4)) : v;
-          if (p < 1) raf = requestAnimationFrame(tick);
-          else el.style.removeProperty("min-width");
-        };
-        raf = requestAnimationFrame(tick);
+        const now = !!e?.isIntersecting;
+        if (now && !shown) {
+          play();
+          timer = window.setInterval(play, REPLAY_MS);
+        } else if (!now && shown) {
+          window.clearInterval(timer);
+        }
+        shown = now;
       },
       { threshold: 0.6 },
     );
     io.observe(el);
     return () => {
       io.disconnect();
+      window.clearInterval(timer);
       cancelAnimationFrame(raf);
       node.nodeValue = v;
       el.style.removeProperty("min-width");
     };
   }, [v]);
   return (
-    <span ref={ref} className={`fx-count${className ? ` ${className}` : ""}`}>
+    <span ref={ref} className={`r7-count${className ? ` ${className}` : ""}`}>
       {v}
     </span>
   );

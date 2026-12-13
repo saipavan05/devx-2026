@@ -24,10 +24,10 @@ describe("deposit ratio", () => {
     expect(checkDeposit(999_999n, { a: 2n * ADA, u: 0n }, 0n, 0n, 20_000n * ADA).ok).toBe(false);
     expect(checkDeposit(ADA, { a: 2n * ADA, u: 0n }, 0n, 0n, 20_000n * ADA)).toEqual({ ok: true, du: 0n, shares: ADA });
   });
-  it("lets a withdrawal take every share or leave at least 1,000,000", () => {
+  it("lets a withdrawal take every share or leave at least one (1,000,000 units)", () => {
     expect(withdrawBlocker(100n * ADA, 100n * ADA)).toBeNull();
     expect(withdrawBlocker(99n * ADA, 100n * ADA)).toBeNull();
-    expect(withdrawBlocker(99n * ADA + 1n, 100n * ADA)).toMatch(/leave at least 1,000,000 outstanding/);
+    expect(withdrawBlocker(99n * ADA + 1n, 100n * ADA)).toMatch(/leave at least 1.00 outstanding/);
     expect(withdrawBlocker(100n * ADA + 1n, 100n * ADA)).toMatch(/More than/);
     expect(withdrawBlocker(0n, 100n * ADA)).not.toBeNull();
   });

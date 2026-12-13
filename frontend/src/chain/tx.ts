@@ -3,6 +3,7 @@ import { HandoffVault, VaultSettingsInstance } from "devx-2026-off-chain/handoff
 import { depositShares, MIN_SHARES, withdrawAllowed, type Reserves } from "devx-2026-off-chain";
 import type { Deployment } from "../lib/deployment";
 import type { ProviderInfo } from "../lib/provider";
+import { units } from "../ui/format";
 
 export const ADA = 1_000_000n;
 
@@ -42,8 +43,8 @@ export function checkDeposit(
 /** Why the vault would refuse burning `burn` of `shares`; null when it accepts. */
 export function withdrawBlocker(burn: bigint, shares: bigint): string | null {
   if (burn <= 0n) return "Enter a number of shares.";
-  if (burn > shares) return `More than the ${shares.toLocaleString("en-US")} shares outstanding.`;
-  if (!withdrawAllowed(shares, burn)) return `Withdraw all ${shares.toLocaleString("en-US")} shares, or leave at least ${MIN_SHARES.toLocaleString("en-US")} outstanding.`;
+  if (burn > shares) return `More than the ${units(shares)} shares outstanding.`;
+  if (!withdrawAllowed(shares, burn)) return `Withdraw all ${units(shares)} shares, or leave at least ${units(MIN_SHARES)} outstanding.`;
   return null;
 }
 

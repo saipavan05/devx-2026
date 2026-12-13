@@ -13,7 +13,7 @@ export const oneKey = (authKeyHash: string | undefined, agent: string | undefine
   !!authKeyHash && authKeyHash === agent && applyDelay === 0;
 
 export const ONE_KEY_NOTE =
-  "On this preprod demo one test key is the agent, the operator and the fee recipient, and rule changes apply at once. The script still enforces every limit on every trade; separating the keys and adding a real wait come before mainnet.";
+  "On this preprod demo one test key is the agent, the operator and the fee recipient, and rule changes apply at once. The script still enforces every limit on every trade, and separate keys with a real wait before changes apply are planned for mainnet.";
 
 export function changeRule(applyDelay: number | undefined, what = "them"): string {
   const first = `The operator can change ${what} only by publishing a proposal on chain first`;
@@ -27,4 +27,4 @@ export const agentIdle = (last: number | null) =>
 
 /** Where tUSD comes from, said plainly: the team holds its minting key and there is no faucet. */
 export const TUSD_SOURCE =
-  "tUSD is this vault's preprod test token, and the team holds the key that mints it, so on this demo tUSD comes from the operator; no public faucet gives it. To try a deposit, ask the team for test tUSD.";
+  "tUSD is this vault's preprod test token. Only the team holds the key that mints it and no public faucet gives it, so to try a deposit, ask the team for some.";

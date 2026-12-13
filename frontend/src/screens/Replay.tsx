@@ -2,8 +2,9 @@
 // script checked, what came back, and the vault before and after. Each step
 // links its transaction. The steps light in order once, on first view; the
 // Replay button runs it again. Under reduced motion everything shows at once.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useInView } from "motion/react";
+import { useCalm } from "../ui/calm";
 import { bpsPct, duration, signed, units } from "../ui/format";
 import { legPoint, poolsFromSnapshot } from "../ui/curves";
 import type { DeploymentExtras } from "../ui/sources";
@@ -14,6 +15,9 @@ import { TRADES_DAY } from "../story/record";
 type Step = { who: string; voice: "agent" | "script" | "venue" | "vault"; title: string; body: ReactNode };
 type Check = { ok: boolean; text: ReactNode };
 
+// The trade film (and its 3D scene) loads only when it is opened.
+const TradeFilm = lazy(() => import("./TradeFilm"));
+
 const STEP_S = 1.1;
 const CHECK_S = 0.2;
 
@@ -23,8 +27,9 @@ export function Replay({ read, limits, extras, run, onRun, onRetry }: { read: Cy
   const box = useRef<HTMLDivElement>(null);
   // Starts when the top of the replay is well inside the viewport; on a phone the steps keep lighting as you scroll.
   const seen = useInView(box, { once: true, margin: "0px 0px -35% 0px" });
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const [take, setTake] = useState(0);
+  const [film, setFilm] = useState(false);
   const c = read.cycle;
   const play = seen && !!c;
 
@@ -36,11 +41,13 @@ export function Replay({ read, limits, extras, run, onRun, onRetry }: { read: Cy
       <header className="replay-head">
         <div>
           <span className="eyebrow">Replay</span>
-          <h2 id="replay-title">The last trades, step by step</h2>
+          <h2 id="replay-title">The two preprod trades, step by step</h2>
           <p className="sub">
-            Preprod, {TRADES_DAY}. Each step is a transaction you can open.{" "}
-            {c?.from === "record" ? "Amounts from the agent's run record until the chain read lands." : "Amounts from the chain; reasons from the agent's log."} Ticks are
-            recomputed here.
+            Each step of the trades on {TRADES_DAY} is a transaction you can open.{" "}
+            {c?.from === "record"
+              ? "The amounts come from the agent's run record until the chain read lands,"
+              : "The amounts come from the chain and the reasons from the agent's log,"}{" "}
+            and the ticks are recomputed here.
           </p>
         </div>
         <div className="rp-ctl">
@@ -63,10 +70,25 @@ export function Replay({ read, limits, extras, run, onRun, onRetry }: { read: Cy
         </div>
       </header>
 
+      <button type="button" className="tf-open" data-film-open onClick={() => setFilm(true)} disabled={!c}>
+        <span className="tf-open-ic" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="14" height="14">
+            <path d="M4.5 2.8v10.4L13 8z" fill="currentColor" />
+          </svg>
+        </span>
+        <span className="tf-open-t">Watch the trades</span>
+        <span className="tf-open-s">both trades as a short animation</span>
+      </button>
+      {film && c && (
+        <Suspense fallback={null}>
+          <TradeFilm cycle={c} onClose={() => setFilm(false)} />
+        </Suspense>
+      )}
+
       {read.error && (
-        <p className="fx-note" role="status" title={read.error}>
-          <span className="fx-note-k">{c ? "From the run record" : "Not read"}</span>
-          <span className="fx-note-t">
+        <p className="r7-note" role="status" title={read.error}>
+          <span className="r7-note-k">{c ? "From the run record" : "Not read"}</span>
+          <span className="r7-note-t">
             Preprod {/429|rate|quota|limit/i.test(read.error) ? "is rate-limiting reads" : "did not answer"}; the trades are on chain, only this read failed.
           </span>
           <button type="button" className="link-btn" onClick={onRetry}>
@@ -397,7 +419,7 @@ function stepsF2(c: Cycle, l: Limits | null, x: DeploymentExtras) {
                 </dd>
               </div>
             </dl>
-            <p className="note">The script values the trade at the lowest result over the opening price and each venue's price at the close. A loss would count against the daily limit.</p>
+            <p className="note">The script values the trade at the lowest result over the opening price and each venue's price at the close, and any loss would count against the daily limit.</p>
           </>
         ),
       },
@@ -427,7 +449,7 @@ function stepsF1(c: Cycle, l: Limits | null) {
         title: "Spots two orders that cross",
         body: d && sell && buy ? (
           <>
-            <p>Two orders the team's own market simulator posted on the order book, from a wallet the operator funded, cross: one buys ADA for more than the other sells it.</p>
+            <p>Two orders on the order book cross, because one buys ADA for more than the other sells it for. The team's market simulator posted both, from a wallet the operator funded.</p>
             <dl className="st-legs">
               <div>
                 <dt>Order A buys ADA at</dt>
@@ -512,7 +534,7 @@ function stepsF1(c: Cycle, l: Limits | null) {
                 <dd className="num">{units(c.vault.afterF1.token)}, unchanged</dd>
               </div>
             </dl>
-            <p className="note">One transaction: if either order had not filled, nothing would have happened.</p>
+            <p className="note">Because it is one transaction, nothing would have happened if either order had not filled.</p>
           </>
         ),
       },

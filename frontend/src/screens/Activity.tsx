@@ -4,8 +4,10 @@ import { units, when } from "../ui/format";
 import { Hash, Nums, State } from "../ui/parts";
 import { parseDecisions, type Decision, type DeploymentExtras } from "../ui/sources";
 import { legPoint, poolsFromSnapshot, type VenueId } from "../ui/curves";
+import { CYCLE, LATEST, type CycleRecord } from "../story/record";
 
-const LOG_URL = "/logs/agent-decisions.jsonl";
+/** The runs whose logs are served, newest first. */
+const RUNS: CycleRecord[] = [LATEST, CYCLE];
 
 const KIND: Record<string, string> = {
   open: "Opened a window",
@@ -15,7 +17,27 @@ const KIND: Record<string, string> = {
   hold: "Held",
   place: "Placed",
   reclaim: "Reclaimed",
+  none: "No trade",
 };
+
+const dayOf = (ts: string) => new Date(ts).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+export type Group = { e: Decision; n: number; from: string };
+
+/** Runs of the same "no trade" decision with the same reason, one after another, as one item: the latest, a count and the first time. */
+export function groupRepeats(entries: Decision[]): Group[] {
+  const out: Group[] = [];
+  for (const e of entries) {
+    const last = out[out.length - 1];
+    const same = last && e.kind === "none" && last.e.kind === "none" && !e.tx && !e.error && plainReason(e.reason) === plainReason(last.e.reason);
+    if (same) {
+      last.n += 1;
+      if (e.ts < last.from) last.from = e.ts;
+      if (e.ts > last.e.ts) last.e = e;
+    } else out.push({ e, n: 1, from: e.ts });
+  }
+  return out;
+}
 
 /** Log reasons carry raw lovelace and epoch milliseconds; say them as ADA and UTC times. */
 export function plainReason(r: string): string {
@@ -27,6 +49,7 @@ export function plainReason(r: string): string {
 const VENUE: Record<string, string> = { minswap: "Minswap V2", sundae: "SundaeSwap v4" };
 
 export function Activity({ extras }: { extras: DeploymentExtras }) {
+  const [run, setRun] = useState<CycleRecord>(LATEST);
   const [entries, setEntries] = useState<Decision[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [source, setSource] = useState<string | null>(null);
@@ -41,10 +64,14 @@ export function Activity({ extras }: { extras: DeploymentExtras }) {
     setMissing(false);
   };
 
-  const shown = (entries ?? []).filter((e) => showDry || !e.dryRun).slice().reverse();
-  const dry = (entries ?? []).filter((e) => e.dryRun).length;
-  const sent = (entries ?? []).filter((e) => e.tx && !e.dryRun).length;
-  const failed = (entries ?? []).filter((e) => e.error).length;
+  // A served run log can carry lines from earlier days; show the run's own day.
+  const ofRun = (entries ?? []).filter((e) => source !== run.log || dayOf(e.ts) === run.day);
+  const other = (entries?.length ?? 0) - ofRun.length;
+  const shown = groupRepeats(ofRun.filter((e) => showDry || !e.dryRun).slice().reverse());
+  const dry = ofRun.filter((e) => e.dryRun).length;
+  const sent = ofRun.filter((e) => e.tx && !e.dryRun).length;
+  const failed = ofRun.filter((e) => e.error).length;
+  const declined = ofRun.filter((e) => e.kind === "none").length;
 
   return (
     <section className="section" aria-labelledby="act-title">
@@ -54,11 +81,30 @@ export function Activity({ extras }: { extras: DeploymentExtras }) {
             Agent activity
           </h1>
           <p className="section-sub">
-            The agent's own decision log from the final preprod run (<code>off-chain/agent-decisions.jsonl</code>): what it saw, what it decided and the transaction it sent. The
+            The agent's own decision log from each preprod run, newest first: what it saw, what it decided, including when it chose not to trade, and the transaction it sent. The
             vault script checked each transaction; this log is the agent's account, and each hash links to the chain.
           </p>
         </div>
-        <FileLoader url={LOG_URL} onText={load} onError={(e) => setErrors([e])} onMissing={() => setMissing(true)} />
+        <FileLoader url={run.log} onText={load} onError={(e) => setErrors([e])} onMissing={() => setMissing(true)} />
+      </div>
+
+      <div className="seg run-pick" role="group" aria-label="Which run">
+        {RUNS.map((r) => (
+          <button
+            key={r.day}
+            type="button"
+            className={`seg-btn${r === run ? " on" : ""}`}
+            aria-pressed={r === run}
+            onClick={() => {
+              setEntries(null);
+              setErrors([]);
+              setRun(r);
+            }}
+          >
+            {r.day}
+            {r === LATEST ? ", live run" : ""}
+          </button>
+        ))}
       </div>
 
       {missing && !entries && (
@@ -81,8 +127,14 @@ export function Activity({ extras }: { extras: DeploymentExtras }) {
         <>
           <div className="toolbar">
             <p className="toolbar-sum">
-              <span className="num">{entries.length}</span> decisions in <code>{source}</code>: <span className="num">{sent}</span> transactions sent, <span className="num">{failed}</span> not
-              confirmed, <span className="num">{dry}</span> dry runs.
+              <span className="num">{ofRun.length}</span> decisions in <code>{source}</code>: <span className="num">{sent}</span> transactions sent,{" "}
+              {declined > 0 && (
+                <>
+                  <span className="num">{declined}</span> with no trade,{" "}
+                </>
+              )}
+              <span className="num">{failed}</span> not confirmed, <span className="num">{dry}</span> dry runs.
+              {other > 0 && ` The file also holds ${other} lines from other days, before this run; they are left out here.`}
             </p>
             <label className="switch">
               <input type="checkbox" checked={showDry} onChange={(e) => setShowDry(e.target.checked)} />
@@ -95,8 +147,8 @@ export function Activity({ extras }: { extras: DeploymentExtras }) {
             </State>
           ) : (
             <ol className="timeline">
-              {shown.map((e, i) => (
-                <Item key={`${e.ts}-${i}`} e={e} sundaeFee={extras.sundae?.feeBps ?? null} />
+              {shown.map((g, i) => (
+                <Item key={`${g.e.ts}-${i}`} g={g} sundaeFee={extras.sundae?.feeBps ?? null} />
               ))}
             </ol>
           )}
@@ -106,7 +158,10 @@ export function Activity({ extras }: { extras: DeploymentExtras }) {
   );
 }
 
-function Item({ e, sundaeFee }: { e: Decision; sundaeFee: bigint | null }) {
+const clock = (ts: string) => new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+
+function Item({ g, sundaeFee }: { g: Group; sundaeFee: bigint | null }) {
+  const e = g.e;
   const pools = poolsFromSnapshot(e.pools, sundaeFee);
   const t = new Date(e.ts);
   const valid = !Number.isNaN(t.getTime());
@@ -114,13 +169,18 @@ function Item({ e, sundaeFee }: { e: Decision; sundaeFee: bigint | null }) {
   return (
     <li className={`tl tl-${tone}`}>
       <div className="tl-time num">
-        <time dateTime={e.ts}>{valid ? t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC" }) : e.ts}</time>
+        <time dateTime={e.ts}>{valid ? clock(e.ts) : e.ts}</time>
         {valid && <span>{t.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })} UTC</span>}
       </div>
       <div className="tl-dot" aria-hidden="true" />
       <div className="tl-body">
         <p className="tl-head">
           <span className="tl-kind">{KIND[e.kind] ?? e.kind}</span>
+          {g.n > 1 && (
+            <span className="tag">
+              {g.n} times, {clock(g.from)} to {clock(e.ts)}
+            </span>
+          )}
           {e.dryRun && <span className="tag">Dry run</span>}
           {e.error && <span className="tag tag-bad">Not confirmed</span>}
           {e.tx && !e.error && !e.dryRun && <span className="tag tag-ok">Sent</span>}

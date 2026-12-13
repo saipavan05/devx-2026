@@ -1,6 +1,6 @@
 // One level down: the rules, the live instruments,
 // the agent's log of the final run, the red-team report and every
-// transaction. Same light theme as the home page.
+// transaction. A dark band at the top, as on the home page; light below.
 import type { Live } from "../App";
 import { bpsPct, duration, explorerUrl, units } from "../ui/format";
 import type { Limits } from "../story/bits";
@@ -26,15 +26,16 @@ export function Proof({ tab, live }: { tab: ProofId; live: Live }) {
   const needsData = tab === "rules" || tab === "live";
   return (
     <div className="proof">
-      <div className="proof-head">
+      <div className="proof-head page-hero page-hero-tabs">
         <a className="back-link" href="#">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M10 3.5 5.5 8l4.5 4.5" />
           </svg>
           Back to the vault
         </a>
-        <h1>Proof</h1>
-        <p>Everything the home page claims, at the level of the rules, the chain and the logs. Each hash opens on Cardanoscan.</p>
+        <span className="eyebrow">Proof</span>
+        <h1>Check every claim yourself</h1>
+        <p className="lede">Every claim on the vault page, traced to the on-chain rules, the transactions and the agent's logs, with each hash opening on Cardanoscan.</p>
         <nav className="proof-tabs" aria-label="Proof sections">
           {PROOF.map((t) => (
             <a key={t.id} href={`#proof/${t.id}`} aria-current={t.id === tab ? "page" : undefined}>
@@ -91,7 +92,7 @@ function FileLimits({ s, authKeyHash }: { s: Limits; authKeyHash?: string }) {
           Limits as the deployment file records them
         </h2>
         <p className="section-sub">
-          From <code>deployments/preprod.json</code>, not from the chain. The vault script enforces the values in the live Settings UTxO, which this page shows once it can read them.
+          These come from <code>deployments/preprod.json</code>, not from the chain. The vault script enforces the values in the live Settings UTxO, which this page shows once it can read them.
         </p>
       </div>
       <dl className="pos-card pos-facts">
@@ -133,7 +134,7 @@ function Transactions({ extras }: { extras: DeploymentExtras }) {
           Every transaction
         </h2>
         <p className="section-sub">
-          The deployment, from <code>deployments/preprod.json</code>, then the trades the home page replays. Each opens on Cardanoscan.
+          The deployment, from <code>deployments/preprod.json</code>, and then the trades the vault page replays, each opening on Cardanoscan.
         </p>
       </div>
       <h3 className="tx-group">Deployment{extras.deployedAt ? `, ${new Date(extras.deployedAt).toUTCString().replace(" GMT", " UTC")}` : ""}</h3>

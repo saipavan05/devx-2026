@@ -25,7 +25,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ROUTES = ["", "#proof/rules", "#proof/live", "#proof/log", "#proof/red-team", "#proof/txs", "#deposit", "#withdraw"];
+const ROUTES = ["", "#position", "#proof/rules", "#proof/live", "#proof/log", "#proof/red-team", "#proof/txs", "#deposit", "#withdraw"];
 const WIDTHS = [1440, 390];
 // blocked: no chain read lands. quota: /koios answers 429 "Exceeded Tier Limit". live: real reads.
 const MODES = process.env.SMOKE_LIVE ? ["live"] : process.env.SMOKE_QUOTA ? ["quota"] : ["blocked", "quota"];
@@ -114,6 +114,21 @@ const probe = (width) => `JSON.stringify((() => {
   };
 })())`;
 
+async function filmCheck(page) {
+  const ev = async (e) => (await page.send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result.result?.value;
+  const opened = await ev(`(() => { const b = document.querySelector("[data-film-open]"); if (!b || b.disabled) return false; b.click(); return true; })()`);
+  if (!opened) return "no enabled Watch the trades button";
+  await sleep(2500);
+  const s = await ev(`JSON.stringify({ beat: document.querySelector(".tf-panel")?.dataset.beat ?? null, stage: !!document.querySelector(".tf-svg, .tf-3d canvas"), lock: document.documentElement.style.overflow })`);
+  const o = JSON.parse(s);
+  if (!o.beat || !o.stage) return "the modal did not draw";
+  if (o.lock !== "hidden") return "the page behind still scrolls";
+  await ev(`document.querySelector(".tf-modal").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+  await sleep(400);
+  if (await ev(`!!document.querySelector(".tf-modal")`)) return "Escape did not close it";
+  return "ok";
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (!args.includes("--no-build")) {
@@ -144,7 +159,7 @@ async function main() {
     const chrome = findChrome();
     if (!chrome) {
       // Without a browser, check only that the page and its files are served.
-      for (const p of ["", "deployments/preprod.json", "deployments/red-team-preprod.json", "logs/agent-decisions.jsonl"]) {
+      for (const p of ["", "deployments/preprod.json", "deployments/red-team-preprod.json", "logs/agent-decisions.jsonl", "logs/agent-preprod-live.jsonl"]) {
         const r = await fetch(base + p);
         if (!r.ok) failures.push(`GET /${p} answered ${r.status}`);
       }
@@ -203,6 +218,8 @@ async function main() {
           await sleep(SETTLE_MS);
           const res = await page.send("Runtime.evaluate", { expression: probe(width), returnByValue: true });
           const p = JSON.parse(res.result.result.value);
+          // The trade film opens over the home page and closes on Escape (WebGL or its 2D fallback).
+          if (!route) p.film = await filmCheck(page);
           const where = `${mode} ${width}px ${route || "home"}`;
           const bad = [];
           if (errors.length) bad.push(`page error: ${errors.join(" | ")}`);
@@ -210,6 +227,7 @@ async function main() {
           if (p.crash) bad.push(`crash panel: ${p.crashText}`);
           // The replay is drawn from the served run record even when no chain read lands.
           if (!route && !p.replay) bad.push("the replay has no steps");
+          if (!route && p.film !== "ok") bad.push(`trade film: ${p.film}`);
           if (!p.source.startsWith("Data: ")) bad.push("no data-source label");
           // Koios's quota is spent and a fallback is configured: the page must have moved to Blockfrost.
           if (mode === "quota" && !route) {

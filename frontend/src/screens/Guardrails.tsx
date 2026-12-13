@@ -102,7 +102,7 @@ export function Guardrails({ data, extras, now }: { data: Data; extras: Deployme
         <div className="section-head">
           <h1 id="rules-title" className="h2">Rules in force</h1>
           <p className="section-sub">
-            Read from the Settings UTxO the vault script checks. {changeRule(d.settings?.applyDelay)} A proposal is public while it waits.
+            These limits are read from the Settings UTxO that the vault script checks. {changeRule(d.settings?.applyDelay)} A proposal is public while it waits.
           </p>
         </div>
         {!settings ? (
@@ -118,7 +118,7 @@ export function Guardrails({ data, extras, now }: { data: Data; extras: Deployme
         <div className="section-head">
           <h2 id="deploy-title">Deployment</h2>
           <p className="section-sub">
-            Script addresses and policies this page reads, from the deployment file{extras.deployedAt ? `, written ${when(Date.parse(extras.deployedAt))}` : ""}.
+            The script addresses and policies this page reads, taken from the deployment file{extras.deployedAt ? `, written ${when(Date.parse(extras.deployedAt))}` : ""}.
           </p>
         </div>
         <dl className="rules-list">

@@ -2,7 +2,7 @@ import type { Data } from "../App";
 import type { VaultSettings } from "../chain/decode";
 import type { VaultView } from "../chain/read";
 import { changeRule } from "../ui/copy";
-import { bpsPct, changePct, count, duration, fraction, price, units, vaultStatus, when } from "../ui/format";
+import { bpsPct, changePct, duration, fraction, price, units, vaultStatus, when, shareAmt } from "../ui/format";
 import { Amount, Hash, Lamp, State } from "../ui/parts";
 import { Gauge, Ticker } from "../ui/live";
 import { PriceMap } from "./PriceMap";
@@ -39,10 +39,10 @@ export function Overview({ data, extras, pools, now }: Props) {
           <dl className="hero-facts">
             <div>
               <dt>Shares outstanding</dt>
-              <dd className="num">{count(shares)}</dd>
+              <dd className="num">{shareAmt(shares)}</dd>
             </div>
             <div>
-              <dt>Value of 1,000,000 shares</dt>
+              <dt>Value of one share</dt>
               <dd className="num">
                 {shares > 0n ? (
                   <>
@@ -248,7 +248,7 @@ function Console({ vault, s, now, applyDelay }: { vault: VaultView; s: VaultSett
             <span className="limit">±{bpsPct(s.maxPriceDeviationBps)}</span>
           </p>
           <BandGauge bps={Number(s.maxPriceDeviationBps)} />
-          <p className="cell-note">A leg's limit must sit within this band of what its venue's pool pays for that size. Further from the market, either side, is refused.</p>
+          <p className="cell-note">A leg's limit must sit within this band of what its venue's pool pays for that size, and a limit further from the market on either side is refused.</p>
         </Cell>
 
         <Cell title="Trading window" where="Every leg expires by the window end">
@@ -274,7 +274,7 @@ function Console({ vault, s, now, applyDelay }: { vault: VaultView; s: VaultSett
               <p className="cell-value">
                 <span className="quiet">Closed</span>
               </p>
-              <p className="cell-note">No legs out. A window lasts at most {duration(winLen)} from its Open.</p>
+              <p className="cell-note">No legs are out, and a window lasts at most {duration(winLen)} from its Open.</p>
             </>
           )}
         </Cell>

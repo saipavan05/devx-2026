@@ -1,9 +1,9 @@
 /* Handoff Protocol styles: tokens in three layers (primitive, semantic,
    component), then base, then components. Components read semantic or
-   component tokens only. */
+   component tokens only. Plan and reasoning: dev-docs/progress/frontend-redesign.md */
 
 /* --- Layer 1: primitives (raw values, never used by components) ------------------
-   A light, calm product. Each colour carries one meaning:
+   C2 concept: a light, calm product. Each colour carries one meaning:
    script blue = the vault script and its limits; amber = the agent and its
    orders; green = value gained; red = refused, halted, error. */
 :root {
@@ -3067,7 +3067,7 @@ input.range {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   *,
   *::before,
   *::after {

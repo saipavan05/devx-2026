@@ -2,12 +2,13 @@
 // spring fills, and a width hook for charts drawn at real pixel size.
 // Motion for React drives them; all of it stops under prefers-reduced-motion.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { animate, motion, useReducedMotion } from "motion/react";
+import { animate, motion } from "motion/react";
+import { useCalm } from "./calm";
 import { fixed, toFloat, units } from "./format";
 
 /** The spring the gauges and meters settle with; none under reduced motion. */
 export function useSettle() {
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   return reduce ? { duration: 0 } : ({ type: "spring", stiffness: 70, damping: 18, mass: 1 } as const);
 }
 
@@ -20,7 +21,7 @@ export function useSettle() {
 export function Ticker({ v, dp = 2, decimals = 6, className }: { v: bigint; dp?: number; decimals?: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const prev = useRef(v);
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const [dir, setDir] = useState<"up" | "down" | null>(null);
   const exact = units(v, dp, decimals);
 

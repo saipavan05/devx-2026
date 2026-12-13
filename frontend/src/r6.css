@@ -1,4 +1,4 @@
-/* Glass layer: light, glassy, a little luminous. Loaded last, so it
+/* R6 layer (13 Dec feedback): light, glassy, a little luminous. Loaded last, so it
    overrides styles.css and product.css. Colour meanings are unchanged: blue is the
    script, amber the agent, green a gain, red a refusal. */
 
@@ -214,14 +214,14 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: shine 7s ease-in-out infinite;
+  animation: r6-shine 7s ease-in-out infinite;
 }
 
 .res-num.gain > * {
   -webkit-text-fill-color: currentColor;
 }
 
-@keyframes shine {
+@keyframes r6-shine {
   0%,
   55% {
     background-position: 100% 0;
@@ -580,7 +580,7 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   .res-num.gain {
     animation: none;
     background-position: 100% 0;

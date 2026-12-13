@@ -1,22 +1,22 @@
-/* Motion layer: motion with meaning, in the white theme. Loaded after r6.css.
-   Calm by design: one slow ambient motion at a time (the agent's orbit round the
+/* R7 layer: motion with meaning, in the white theme. Loaded after r6.css.
+   R8 calmed it: one slow ambient motion at a time (the agent's orbit round the
    vault; the aurora drifts too slowly to read as motion), rim sweep on hover only,
    no idle ring light, slower replay pulses, reveals and count-ups.
    Everything here moves only transform and opacity, except the cursor light and
    the rim sweep, which repaint a card's background and never change layout.
-   Under prefers-reduced-motion the whole layer is still (see the end). */
+   When the visitor picks "Reduce motion" (html.calm) the whole layer is still (see the end). */
 
-@property --fx-a {
+@property --r7-a {
   syntax: "<angle>";
   inherits: false;
   initial-value: 0deg;
 }
 
 :root {
-  --fx-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --fx-blue: 47 84 255;
-  --fx-cyan: 0 170 220;
-  --fx-mint: 20 168 102;
+  --r7-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --r7-blue: 47 84 255;
+  --r7-cyan: 0 170 220;
+  --r7-mint: 20 168 102;
 }
 
 /* --- Aurora: three pale lights that drift behind the page ------------------------------ */
@@ -28,15 +28,15 @@
   z-index: -2;
   pointer-events: none;
   background:
-    radial-gradient(34vmax 26vmax at 30% 30%, rgb(var(--fx-blue) / 0.10), transparent 70%),
-    radial-gradient(30vmax 24vmax at 72% 38%, rgb(var(--fx-cyan) / 0.09), transparent 70%),
+    radial-gradient(34vmax 26vmax at 30% 30%, rgb(var(--r7-blue) / 0.10), transparent 70%),
+    radial-gradient(30vmax 24vmax at 72% 38%, rgb(var(--r7-cyan) / 0.09), transparent 70%),
     radial-gradient(26vmax 20vmax at 52% 70%, rgb(124 92 255 / 0.06), transparent 70%),
-    radial-gradient(22vmax 18vmax at 20% 72%, rgb(var(--fx-mint) / 0.05), transparent 70%);
-  animation: fx-drift 92s ease-in-out infinite alternate;
+    radial-gradient(22vmax 18vmax at 20% 72%, rgb(var(--r7-mint) / 0.05), transparent 70%);
+  animation: r7-drift 92s ease-in-out infinite alternate;
   will-change: transform;
 }
 
-@keyframes fx-drift {
+@keyframes r7-drift {
   0% {
     transform: translate3d(-3vmax, -2vmax, 0) rotate(0deg) scale(1);
   }
@@ -59,7 +59,7 @@
 }
 
 .h1-ink {
-  background: linear-gradient(100deg, rgb(var(--fx-blue)) 0%, #1a3bd6 35%, rgb(var(--fx-cyan)) 70%, rgb(var(--fx-blue)) 100%);
+  background: linear-gradient(100deg, rgb(var(--r7-blue)) 0%, #1a3bd6 35%, rgb(var(--r7-cyan)) 70%, rgb(var(--r7-blue)) 100%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -79,20 +79,20 @@
 .proof-figs .tile {
   background:
     var(--glass) padding-box,
-    conic-gradient(from var(--fx-a), transparent 0 62%, rgb(var(--fx-blue) / 0.32) 74%, rgb(var(--fx-cyan) / 0.26) 80%, transparent 88% 100%) border-box,
+    conic-gradient(from var(--r7-a), transparent 0 62%, rgb(var(--r7-blue) / 0.32) 74%, rgb(var(--r7-cyan) / 0.26) 80%, transparent 88% 100%) border-box,
     var(--hair) border-box;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .results:hover,
   .proof-figs .tile:hover {
-    animation: fx-rim 27s linear infinite;
+    animation: r7-rim 27s linear infinite;
   }
 }
 
-@keyframes fx-rim {
+@keyframes r7-rim {
   to {
-    --fx-a: 360deg;
+    --r7-a: 360deg;
   }
 }
 
@@ -105,18 +105,18 @@
 .check-list a,
 .pos-card {
   background:
-    radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--fx-blue) / 0.05), transparent 70%) padding-box,
+    radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--r7-blue) / 0.05), transparent 70%) padding-box,
     var(--glass) padding-box,
-    radial-gradient(220px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--fx-blue) / 0.35), transparent 70%) border-box,
+    radial-gradient(220px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--r7-blue) / 0.35), transparent 70%) border-box,
     var(--hair) border-box;
 }
 
 .results,
 .proof-figs .tile {
   background:
-    radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--fx-blue) / 0.05), transparent 70%) padding-box,
+    radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--r7-blue) / 0.05), transparent 70%) padding-box,
     var(--glass) padding-box,
-    conic-gradient(from var(--fx-a), transparent 0 62%, rgb(var(--fx-blue) / 0.32) 74%, rgb(var(--fx-cyan) / 0.26) 80%, transparent 88% 100%) border-box,
+    conic-gradient(from var(--r7-a), transparent 0 62%, rgb(var(--r7-blue) / 0.32) 74%, rgb(var(--r7-cyan) / 0.26) 80%, transparent 88% 100%) border-box,
     var(--hair) border-box;
 }
 
@@ -126,7 +126,7 @@
 .btn-replay {
   transition-property: transform, box-shadow, background-color;
   transition-duration: 400ms;
-  transition-timing-function: var(--fx-ease);
+  transition-timing-function: var(--r7-ease);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -139,23 +139,23 @@
 
 /* --- Scroll reveals (set by useReveal on elements below the fold only) ---------------- */
 
-[data-fx="wait"] {
+[data-r7="wait"] {
   opacity: 0;
   transform: translate3d(0, 8px, 0);
 }
 
-[data-fx="in"] {
+[data-r7="in"] {
   opacity: 1;
   transform: none;
   transition:
-    opacity 600ms var(--fx-ease),
-    transform 700ms var(--fx-ease);
-  transition-delay: calc(var(--fx-i, 0) * 80ms);
+    opacity 600ms var(--r7-ease),
+    transform 700ms var(--r7-ease);
+  transition-delay: calc(var(--r7-i, 0) * 80ms);
 }
 
 /* --- Count-up figures hold their width while counting -------------------------------- */
 
-.fx-count {
+.r7-count {
   display: inline-block;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -163,29 +163,29 @@
 
 /* --- Vault ring: value pulses and pool light (replay only) ---------------------------- */
 
-.fx-pulse.fx-pulse-halo {
-  fill: rgb(var(--fx-blue) / 0.18);
+.r7-pulse.r7-pulse-halo {
+  fill: rgb(var(--r7-blue) / 0.18);
   stroke: none;
 }
 
-.fx-flow-in .fx-pulse.fx-pulse-halo {
-  fill: rgb(var(--fx-mint) / 0.2);
+.r7-flow-in .r7-pulse.r7-pulse-halo {
+  fill: rgb(var(--r7-mint) / 0.2);
 }
 
-.fx-pulse {
+.r7-pulse {
   fill: #fff;
-  stroke: rgb(var(--fx-blue));
+  stroke: rgb(var(--r7-blue));
   stroke-width: 2;
   opacity: 0;
   transform: translate(var(--x0), var(--y0));
-  animation: fx-pulse 2.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  animation: r7-pulse 2.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 
-.fx-flow-in .fx-pulse {
+.r7-flow-in .r7-pulse {
   stroke: var(--gain);
 }
 
-@keyframes fx-pulse {
+@keyframes r7-pulse {
   0% {
     opacity: 0;
     transform: translate(var(--x0), var(--y0)) scale(0.6);
@@ -202,13 +202,13 @@
   }
 }
 
-.fx-bloom {
+.r7-bloom {
   transform-box: fill-box;
   transform-origin: center;
-  animation: fx-bloom 1.8s var(--fx-ease) both;
+  animation: r7-bloom 1.8s var(--r7-ease) both;
 }
 
-@keyframes fx-bloom {
+@keyframes r7-bloom {
   from {
     opacity: 0.2;
     transform: scale(0.7);
@@ -239,10 +239,10 @@
   margin: -9px 0 0 -9px;
   border-radius: 50%;
   border: 1.5px solid var(--agent-mark);
-  animation: fx-ring 2.4s var(--fx-ease) infinite;
+  animation: r7-ring 2.4s var(--r7-ease) infinite;
 }
 
-@keyframes fx-ring {
+@keyframes r7-ring {
   from {
     opacity: 0.9;
     transform: scale(0.5);
@@ -255,15 +255,15 @@
 
 /* Steps in the trade replay light up in turn; the step number glows as it lights. */
 .step .step-n {
-  transition: box-shadow 800ms var(--fx-ease);
+  transition: box-shadow 800ms var(--r7-ease);
 }
 
 .step.is-lit .step-n {
-  box-shadow: 0 0 0 4px rgb(var(--fx-blue) / 0.1), 0 0 16px 2px rgb(var(--fx-blue) / 0.35);
+  box-shadow: 0 0 0 4px rgb(var(--r7-blue) / 0.1), 0 0 16px 2px rgb(var(--r7-blue) / 0.35);
 }
 
 .step[aria-current="step"] .step-n {
-  box-shadow: 0 0 0 5px rgb(var(--fx-blue) / 0.14), 0 0 22px 4px rgb(var(--fx-blue) / 0.5);
+  box-shadow: 0 0 0 5px rgb(var(--r7-blue) / 0.14), 0 0 22px 4px rgb(var(--r7-blue) / 0.5);
 }
 
 /* --- Small fixes ---------------------------------------------------------------------- */
@@ -274,7 +274,7 @@
 }
 
 /* A failed read in the replay: one compact line, the error itself in the tooltip. */
-.fx-note {
+.r7-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -291,7 +291,7 @@
   color: var(--text-1);
 }
 
-.fx-note-k {
+.r7-note-k {
   padding: 1px 8px;
   border-radius: 999px;
   background: rgb(229 154 26 / 0.2);
@@ -304,13 +304,13 @@
   white-space: nowrap;
 }
 
-.fx-note .link-btn {
+.r7-note .link-btn {
   font-weight: 600;
   white-space: nowrap;
 }
 
 @media (max-width: 600px) {
-  .fx-note {
+  .r7-note {
     border-radius: var(--r-lg);
   }
 
@@ -321,30 +321,30 @@
 
 /* --- Reduced motion: everything still and visible ------------------------------------- */
 
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   .app::after,
   .results,
   .results:hover,
   .proof-figs .tile,
   .proof-figs .tile:hover,
-  .fx-bloom,
-  .fx-pulse,
+  .r7-bloom,
+  .r7-pulse,
   .replay-dots.is-playing button[aria-current="step"]::after {
     animation: none !important;
   }
 
-  .fx-flow {
+  .r7-flow {
     display: none;
   }
 
-  [data-fx] {
+  [data-r7] {
     opacity: 1 !important;
     transform: none !important;
   }
 }
 
 @media print {
-  [data-fx] {
+  [data-r7] {
     opacity: 1 !important;
     transform: none !important;
   }
@@ -354,7 +354,7 @@
   }
 }
 
-/* --- Calmer motion elsewhere ------------------------------------------------------- */
+/* --- R8: calmer motion elsewhere ------------------------------------------------------- */
 
 /* The agent circles the vault once every two minutes, and holds still while a replay plays. */
 .orbit,

@@ -1,6 +1,7 @@
-/* Spacing layer: the page as it looks at about 85-90% zoom. A 15 px base scales
-   every rem; display type comes down a step; the column is narrower with wide
-   gutters; sections and cards get more air and lighter rims. Loaded last. */
+/* R8 layer (13 Dec feedback: "too much text, less margin"): the page as it looked at
+   about 85-90% zoom. A 15 px base scales every rem; display type comes down a step;
+   the column is narrower with wide gutters; sections and cards get more air and
+   lighter rims. Loaded last. */
 
 html {
   font-size: 93.75%;
@@ -150,13 +151,21 @@ html {
   }
 }
 
-/* --- Data source: a quiet line in the bottom-left corner, with a tooltip ----------------- */
+/* --- Data source: a quiet line in the bottom-right corner, with a tooltip ----------------- */
 
-.data-src {
+.corner {
   position: fixed;
-  left: 16px;
+  right: 16px;
   bottom: 14px;
   z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+
+.data-src {
+  position: relative;
   margin: 0;
   padding: 4px 10px;
   border-radius: 999px;
@@ -177,7 +186,7 @@ html {
 
 .data-src-tip {
   position: absolute;
-  left: 0;
+  right: 0;
   bottom: calc(100% + 8px);
   width: max-content;
   max-width: 280px;
@@ -202,15 +211,18 @@ html {
 
 @media (max-width: 860px) {
   /* Above the phone dock. */
-  .data-src {
+  .corner {
     bottom: 84px;
-    left: 10px;
+    right: 10px;
+  }
+
+  .data-src {
     font-size: 11px;
   }
 }
 
 @media print {
-  .data-src {
+  .corner {
     display: none;
   }
 }
@@ -225,7 +237,8 @@ body {
   overflow-x: clip;
 }
 
-.hero {
+.hero,
+.page-hero {
   --surface-0: #0b1430;
   --surface-1: rgb(255 255 255 / 0.05);
   --surface-2: rgb(255 255 255 / 0.07);
@@ -254,8 +267,8 @@ body {
   --hair: linear-gradient(135deg, rgb(120 165 255 / 0.6), rgb(255 255 255 / 0.1) 38%, rgb(255 255 255 / 0.05) 70%, rgb(0 200 255 / 0.5));
   --lift: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 30px 70px -36px rgb(0 0 0 / 0.7);
   --lift-hover: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0 0 1px rgb(111 155 255 / 0.3), 0 30px 70px -30px rgb(47 84 255 / 0.5);
-  --fx-blue: 111 155 255;
-  --fx-cyan: 64 210 255;
+  --r7-blue: 111 155 255;
+  --r7-cyan: 64 210 255;
   --c-ok: #5fdba4;
   --c-no: #ff8a7a;
   color: var(--text-1);
@@ -293,7 +306,8 @@ body {
   stroke: #0d1838;
 }
 
-.hero::before {
+.hero::before,
+.page-hero::before {
   display: block;
   content: "";
   position: absolute;
@@ -315,11 +329,13 @@ body {
   display: none;
 }
 
-.hero .eyebrow {
+.hero .eyebrow,
+.page-hero .eyebrow {
   color: #8fe3ff;
 }
 
-.hero h1 {
+.hero h1,
+.page-hero h1 {
   color: #fff;
 }
 
@@ -331,24 +347,29 @@ body {
 
 .hero .lede,
 .hero .lede-note,
-.hero .one-key {
+.hero .one-key,
+.page-hero .lede {
   color: var(--text-2);
 }
 
 .hero a:not(.btn),
 .hero .link-btn,
-.hero .text-link {
+.hero .text-link,
+.page-hero a:not(.btn) {
   color: #a9c1ff;
 }
 
-.hero .btn-primary {
+.hero .btn-primary,
+.page-hero .btn-primary {
   background: linear-gradient(180deg, #5b8cff, #2f54ff);
   color: #fff;
   box-shadow: 0 0 0 1px rgb(150 185 255 / 0.4), 0 10px 30px -10px rgb(47 84 255 / 0.8);
 }
 
 .hero .btn-outline,
-.hero .btn-quiet {
+.hero .btn-quiet,
+.page-hero .btn-outline,
+.page-hero .btn-quiet {
   color: #e8eeff;
   background: rgb(255 255 255 / 0.04);
   border-color: rgb(160 190 255 / 0.35);
@@ -360,7 +381,7 @@ body {
   backdrop-filter: none;
   background:
     linear-gradient(180deg, rgb(22 36 82 / 0.62), rgb(12 20 50 / 0.62)) padding-box,
-    conic-gradient(from var(--fx-a), transparent 0 62%, rgb(111 155 255 / 0.5) 74%, rgb(64 210 255 / 0.4) 80%, transparent 88% 100%) border-box,
+    conic-gradient(from var(--r7-a), transparent 0 62%, rgb(111 155 255 / 0.5) 74%, rgb(64 210 255 / 0.4) 80%, transparent 88% 100%) border-box,
     var(--hair) border-box;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 30px 80px -40px rgb(0 0 0 / 0.8);
 }
@@ -394,18 +415,18 @@ body {
   stroke: rgb(170 195 255 / 0.5);
 }
 
-.hero .fx-pulse {
+.hero .r7-pulse {
   fill: #fff;
   stroke: #8fe3ff;
   filter: drop-shadow(0 0 6px rgb(120 220 255 / 0.95));
 }
 
-.hero .fx-pulse.fx-pulse-halo {
+.hero .r7-pulse.r7-pulse-halo {
   fill: rgb(64 210 255 / 0.22);
   filter: none;
 }
 
-.hero .fx-bloom {
+.hero .r7-bloom {
   mix-blend-mode: screen;
 }
 
@@ -413,8 +434,8 @@ body {
   filter: drop-shadow(0 0 6px rgb(255 196 107 / 0.8));
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero .fx-pulse {
+html.calm {
+  .hero .r7-pulse {
     display: none;
   }
 }
@@ -427,7 +448,8 @@ body {
 }
 
 @media print {
-  .hero::before {
+  .hero::before,
+  .page-hero::before {
     display: none;
   }
 }
@@ -589,4 +611,103 @@ body {
 .qa-more > p {
   margin-top: 10px;
   color: var(--text-2);
+}
+
+/* --- R9: the hero ring keeps watch ---------------------------------------------------- */
+/* Idle motion only, and only live: a radar sweep turns once every 9 s from the top, each
+   node and spoke brightens as it passes (delay --scan, set from its angle in Cockpit.tsx),
+   the gate pairs drift a few degrees, and the crosshair's dots creep outward. A replay
+   (.is-replay) and reduced motion stop all of it. Transform, opacity, dash offset only. */
+
+.radar {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 83.4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(rgb(64 210 255 / 0) 0deg 270deg, rgb(64 210 255 / 0.03) 300deg, rgb(111 175 255 / 0.1) 340deg, rgb(150 215 255 / 0.24) 359deg, rgb(200 235 255 / 0.36) 360deg);
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 0 20%, #000 40%, #000 72%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side, transparent 0 20%, #000 40%, #000 72%, transparent 100%);
+  transform: translate(-50%, -50%);
+}
+
+.spoke-scan {
+  stroke: #8fe3ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.node::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgb(143 227 255 / 0.75), 0 0 20px rgb(64 210 255 / 0.35);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes r9-sweep {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+/* Peaks as the sweep's edge arrives, then fades with its tail. */
+@keyframes r9-scan {
+  0% {
+    opacity: 0.85;
+  }
+  15% {
+    opacity: 0;
+  }
+  97% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes r9-track {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes r9-cross {
+  to {
+    stroke-dashoffset: -80;
+  }
+}
+
+html:not(.calm) {
+  .hero .cockpit:not(.is-replay) .radar {
+    display: block;
+    animation: r9-sweep 9s linear infinite;
+  }
+
+  .hero .cockpit:not(.is-replay) .spoke-scan,
+  .hero .cockpit:not(.is-replay) .node::after {
+    animation: r9-scan 9s linear var(--scan, 0s) infinite;
+  }
+
+  .hero .cockpit:not(.is-replay) .gate-track {
+    animation: r9-track var(--track-t, 13s) ease-in-out var(--track-d, 0s) infinite alternate;
+  }
+
+  .hero .cockpit:not(.is-replay) .spoke:not(.spoke-lit) {
+    animation: r9-cross 20s linear infinite;
+  }
 }

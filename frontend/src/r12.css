@@ -1,0 +1,472 @@
+/* R12: the hero's bottom bar keeps its controls in one fixed slot, a progress track fills
+   step by step while a replay or a live trade plays, and a sparkline in the ring's corner
+   shows what the vault held at each step. Motion is transform and opacity only. */
+
+.cockpit-cap .cap-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "prog" "ctl" "now";
+  row-gap: 8px;
+  align-items: start;
+}
+
+.cap-grid > .rprog {
+  grid-area: prog;
+}
+
+.cap-grid > .cap-now {
+  grid-area: now;
+  align-content: start;
+}
+
+.cap-grid > .cap-ctl {
+  grid-area: ctl;
+  justify-self: start;
+  align-self: start;
+}
+
+.cockpit-cap {
+  padding-block: var(--s-3);
+}
+
+.rprog-off {
+  visibility: hidden;
+}
+
+.rtrack {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rseg {
+  --tone: var(--script);
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 4px 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: inherit;
+  text-align: left;
+}
+
+button.rseg {
+  cursor: pointer;
+}
+
+.rseg-agent {
+  --tone: var(--agent-ink);
+}
+
+.rseg-gain {
+  --tone: var(--gain);
+}
+
+.rseg-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-1);
+}
+
+button.rseg:hover .rseg-bar {
+  background: var(--line-2);
+}
+
+.rseg-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--tone);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+/* The glow at the fill's head: the full-width layer slides, its dot rides the right edge. */
+.rseg-head {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.rseg-head::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 8px 2px var(--tone);
+}
+
+.rseg-done .rseg-fill,
+.rseg-full .rseg-fill {
+  transform: scaleX(1);
+}
+
+.rseg-run .rseg-fill {
+  animation: r12-fill var(--seg-ms) linear forwards;
+}
+
+.rseg-run .rseg-head {
+  opacity: 1;
+  animation: r12-head var(--seg-ms) linear forwards;
+}
+
+@keyframes r12-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes r12-head {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.rseg-lab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--t-12);
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rseg-lab svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rseg-lab,
+.rseg-lab svg {
+  transition: color 180ms linear, stroke 180ms linear;
+}
+
+.rseg-done .rseg-lab {
+  color: var(--text-2);
+}
+
+.rseg[aria-current] .rseg-lab {
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.rseg[aria-current] .rseg-lab svg {
+  stroke: var(--tone);
+}
+
+button.rseg:focus-visible {
+  outline: 2px solid var(--script);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* A live trade waits while the visitor watches a replay. */
+.live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(95 219 164 / 0.5);
+  background: rgb(95 219 164 / 0.1);
+  color: var(--gain);
+  font: inherit;
+  font-size: var(--t-13);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cap-livetrade .cap-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gain);
+}
+
+/* The sparkline: in the ring's lower left corner, so it adds no height. */
+.rspark {
+  position: absolute;
+  left: 2.4cqw;
+  bottom: 1.6cqw;
+  width: 34cqw;
+  margin: 0;
+  pointer-events: none;
+}
+
+.rspark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rspark polyline {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: r12-draw 900ms ease-out forwards;
+}
+
+.rspark-ada {
+  stroke: var(--script);
+}
+
+.rspark-tok {
+  stroke: var(--agent-ink);
+  opacity: 0.75;
+}
+
+@keyframes r12-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rspark-dot {
+  fill: #0b1430;
+  stroke: var(--script);
+  stroke-width: 1.2;
+  transition: transform 300ms ease;
+}
+
+.rspark-dot-tok {
+  stroke: var(--agent-ink);
+}
+
+.is-done > .rspark-dot,
+.is-on > .rspark-dot {
+  fill: var(--script);
+}
+
+.is-done > .rspark-dot-tok,
+.is-on > .rspark-dot-tok {
+  fill: var(--agent-ink);
+}
+
+.is-on > .rspark-dot {
+  transform: scale(1.7);
+}
+
+.rspark-gain {
+  font-size: 15px;
+  font-weight: 600;
+  fill: var(--gain);
+  opacity: 0.4;
+  transition: opacity 300ms;
+}
+
+.rspark-gain {
+  opacity: 0;
+}
+
+/* Only the step on screen names its gain: the settle and the arbitrage sit side by side,
+   and two labels at once collide. */
+.is-on > .rspark-gain {
+  opacity: 1;
+}
+
+.rspark-key {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.rspark-k-ada {
+  color: var(--script-ink);
+}
+
+.rspark-k-tok {
+  color: var(--agent-ink);
+}
+
+@media (max-width: 640px) {
+  /* Controls sit right under the track, above the words, so they never move with them. */
+  .cap-grid > .cap-ctl {
+    justify-self: stretch;
+  }
+  .btn-mode {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .rspark {
+    display: none;
+  }
+  /* On a phone only the current segment is named. */
+  .rseg-lab {
+    overflow: visible;
+  }
+  .rseg:not([aria-current]) .rseg-lab {
+    visibility: hidden;
+  }
+  .rseg:last-child .rseg-lab {
+    justify-content: flex-end;
+  }
+}
+
+/* The controls' slot: one button that reads Replay, Exit replay or Back to live at the
+   longest label's width, and a play/pause icon button whose place is always kept. */
+.cap-ctl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.btn-stack {
+  display: inline-grid;
+}
+
+.btn-stack > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.btn-stack > span.is-on {
+  visibility: visible;
+}
+
+.btn-icon {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+
+.btn-icon.is-off {
+  visibility: hidden;
+}
+
+.hero .btn-icon {
+  border: 1px solid var(--line-2);
+  background: rgb(255 255 255 / 0.04);
+  color: var(--text-1);
+}
+
+.cap-grid > .cap-now {
+  min-height: 66px;
+}
+
+/* Which mode the ring is in, at a glance: a badge in its top right and a tint on the bar. */
+.mode-badge {
+  position: absolute;
+  right: 2.4cqw;
+  top: 2.4cqw;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--t-13);
+  font-weight: 600;
+  color: var(--gain);
+  background: rgb(95 219 164 / 0.1);
+  border: 1px solid rgb(95 219 164 / 0.4);
+}
+
+.mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: r12-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes r12-dot {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+}
+
+.mode-replay .mode-badge {
+  color: var(--agent-ink);
+  background: rgb(255 196 107 / 0.1);
+  border-color: rgb(255 196 107 / 0.45);
+}
+
+.mode-replay .mode-dot {
+  animation: none;
+}
+
+.cockpit-cap {
+  position: relative;
+}
+
+.cockpit-cap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms linear;
+  background: linear-gradient(180deg, rgb(255 196 107 / 0.09), transparent 70%);
+  box-shadow: inset 0 1px 0 rgb(255 196 107 / 0.55);
+}
+
+.cockpit-cap > * {
+  position: relative;
+}
+
+.mode-replay .cockpit-cap::before {
+  opacity: 1;
+}
+
+.mode-event .cockpit-cap::before {
+  opacity: 1;
+  background: linear-gradient(180deg, rgb(95 219 164 / 0.09), transparent 70%);
+  box-shadow: inset 0 1px 0 rgb(95 219 164 / 0.55);
+}
+
+.live-chip {
+  margin: 0 0 0 8px;
+  min-height: 24px;
+}
+
+/* Order and proceeds tags on the ring, in the hero's dark band: glass with a coloured rim,
+   not the light theme's pale fills. */
+.hero .pill-agent {
+  background: rgb(255 196 107 / 0.14);
+  border-color: rgb(255 196 107 / 0.65);
+  color: #ffd59a;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.hero .pill-gain {
+  background: rgb(62 220 151 / 0.14);
+  border-color: rgb(62 220 151 / 0.6);
+  color: #8ff0c4;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}

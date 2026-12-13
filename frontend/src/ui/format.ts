@@ -3,7 +3,7 @@
 
 export const EXPLORER = "https://preprod.cardanoscan.io";
 
-/** ADA and tUSD both have 6 decimals. */
+/** ADA and tUSD both have 6 decimals (tUSD per docs/preprod-pools.md). */
 export const DECIMALS = 6;
 
 /**
@@ -29,6 +29,20 @@ export function units(v: bigint, dp = 2, decimals = DECIMALS): string {
 export const signed = (v: bigint, dp = 2) => (v > 0n ? "+" : v < 0n ? "−" : "±") + units(v < 0n ? -v : v, dp);
 
 /** A plain integer, grouped. */
+/**
+ * Shares as the page shows them. On chain a share is one unit, minted at about one per
+ * lovelace; on screen one share is 1,000,000 units, so a share is worth about 1 ADA and is
+ * shown like an ADA amount, with 2 decimals.
+ */
+export const SHARE_UNIT = 1_000_000n;
+export const shareAmt = (v: bigint, dp = 2) => units(v, dp);
+
+/** A share amount for an input box: plain decimals, no grouping, trailing zeros dropped. */
+export const shareInput = (v: bigint) => {
+  const frac = (v % SHARE_UNIT).toString().padStart(6, "0").replace(/0+$/, "");
+  return `${v / SHARE_UNIT}${frac ? "." + frac : ""}`;
+};
+
 export const count = (v: bigint | number) => BigInt(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 /** Keep the start and end of a long hash or address. */

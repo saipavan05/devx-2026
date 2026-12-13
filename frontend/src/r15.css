@@ -1,0 +1,384 @@
+/* R15 (13 Dec feedback): every page opens on a dark band, as the home page does. The
+   palette, glows and token re-pointing are r8's `.hero` rules, shared with `.page-hero`
+   there (and r13's zoom fix); this file only lays the band out. Below it, light as before. */
+
+.page-hero {
+  position: relative;
+  display: grid;
+  gap: 28px;
+  padding-bottom: 48px;
+}
+
+.page-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* The band ends at the bottom of the section, not below it. */
+.page-hero::before {
+  bottom: 0;
+}
+
+.page-hero-copy {
+  display: grid;
+  gap: 14px;
+}
+
+.page-hero h1 {
+  font-size: clamp(2rem, 0.9rem + 1.8vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+.page-hero .lede {
+  max-width: 58ch;
+}
+
+.page-hero .back-link {
+  color: var(--text-2);
+}
+
+.page-hero .back-link:hover {
+  color: var(--text-1);
+}
+
+@media (max-width: 640px) {
+  .page-hero {
+    gap: 22px;
+    padding-bottom: 36px;
+  }
+
+  .page-hero::before {
+    top: -28px;
+  }
+
+  .page-hero h1 {
+    font-size: clamp(1.9rem, 8.4vw, 2.4rem);
+  }
+}
+
+/* --- Proof: the tab strip sits on the band's bottom edge ------------------------------ */
+
+.page-hero-tabs {
+  gap: 12px;
+  padding-bottom: 0;
+}
+
+.page-hero-tabs .proof-tabs {
+  margin-top: 16px;
+  border-bottom-color: var(--line-1);
+}
+
+.page-hero-tabs .proof-tabs a {
+  color: var(--text-3);
+}
+
+.page-hero-tabs .proof-tabs a:hover,
+.page-hero-tabs .proof-tabs a[aria-current="page"] {
+  color: #fff;
+}
+
+.page-hero-tabs .proof-tabs a[aria-current="page"] {
+  border-bottom-color: #6fd8ff;
+}
+
+.proof {
+  gap: 40px;
+}
+
+/* --- Your position ------------------------------------------------------------------- */
+
+.pos-page {
+  display: grid;
+  gap: 56px;
+}
+
+/* The summary: a dark glass panel, as the home hero's results. */
+.ph-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 36px;
+  align-items: center;
+  justify-self: start;
+  width: min(100%, 760px);
+  padding: 28px 32px;
+  border: 1px solid transparent;
+  border-radius: var(--r-xl);
+  background: linear-gradient(180deg, rgb(22 36 82 / 0.62), rgb(12 20 50 / 0.62)) padding-box, var(--hair) border-box;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 30px 80px -40px rgb(0 0 0 / 0.8);
+  animation: ph-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ph-summary:has(> .ph-empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ph-empty {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  color: var(--text-2);
+  font-size: 1.0625rem;
+}
+
+.ph-empty p {
+  max-width: 46ch;
+}
+
+.ph-figs {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.ph-k {
+  color: #8fe3ff;
+  font-size: var(--t-13);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ph-big {
+  color: #fff;
+  font-size: clamp(2.2rem, 1.2rem + 2.4vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.ph-worth {
+  color: var(--text-1);
+  font-size: 1.125rem;
+}
+
+.ph-wallet {
+  color: var(--text-3);
+  font-size: var(--t-13);
+}
+
+.ph-figs .pos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* The ring: the hero ring's luminous blue, a slice in cyan, one dot keeping watch. */
+.ph-ring {
+  position: relative;
+  width: 168px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+
+.ph-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ph-track {
+  fill: none;
+  stroke: #7aa6ff;
+  stroke-opacity: 0.35;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px rgb(110 160 255 / 0.6));
+}
+
+.ph-arc {
+  fill: none;
+  stroke: url(#ph-arc);
+  stroke-width: 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px rgb(120 220 255 / 0.9)) drop-shadow(0 0 14px rgb(0 190 255 / 0.5));
+}
+
+.ph-orbit {
+  transform-origin: 60px 60px;
+  animation: ph-orbit 14s linear infinite;
+}
+
+.ph-orbit circle {
+  fill: #fff;
+  filter: drop-shadow(0 0 5px rgb(120 220 255 / 0.95));
+}
+
+.ph-pct {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ph-pct small {
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+@keyframes ph-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ph-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Below the band, on light. */
+.pos-below {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 40px;
+}
+
+.pos-below > .pos-facts {
+  grid-column: 1 / -1;
+}
+
+.pos-explain {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.pos-explain h2 {
+  font-size: var(--t-24);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pos-explain p {
+  color: var(--text-2);
+  max-width: 52ch;
+}
+
+.pos-explain .pos-value {
+  color: var(--text-1);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .pos-below {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .pos-page {
+    gap: 40px;
+  }
+
+  .ph-summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 22px 20px;
+  }
+
+  .ph-ring {
+    width: 128px;
+  }
+
+  .ph-pct {
+    font-size: 1.25rem;
+  }
+
+  .pos-explain h2 {
+    font-size: 1.375rem;
+  }
+}
+
+/* Connect wallet in the empty band: the primary button, at its own width. */
+.ph-empty .btn-block {
+  width: auto;
+  padding-inline: 22px;
+}
+
+/* Hero results: one compact group per preprod run, newest first. */
+.res-run + .res-run,
+.res-run + .results-list {
+  margin-top: 6px;
+}
+
+.res-run-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 2px;
+  font-size: var(--t-13);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.res-run-h .stamp {
+  font-size: 0.625rem;
+}
+
+.results .results-list li {
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+}
+
+.res-run .results-list li {
+  padding: 8px 0;
+}
+
+.res-run .res-num {
+  font-size: 1.25rem;
+}
+
+.res-run .res-also {
+  font-size: 0.875rem;
+}
+
+.res-run .results-list li:last-child {
+  border-bottom: 1px solid var(--line-1);
+}
+
+.res-run-note {
+  margin-top: 6px;
+  font-size: var(--t-13);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.res-run-note a {
+  color: var(--script-ink);
+}
+
+/* Your position: the per-run split under the total gain. */
+.pos-split {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--t-13);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+/* Proof > Agent log: which run's log. */
+.run-pick {
+  width: max-content;
+  margin-bottom: var(--s-4);
+}
+
+.run-pick button {
+  padding-inline: 16px;
+}
+
+.run-pick button.on {
+  background: var(--surface-1);
+  color: var(--text-1);
+}

@@ -1,0 +1,33 @@
+/* R13 (13 Dec feedback): on a desktop screen the page reads best as it does at 80% browser
+   zoom, with the column taking about two thirds of the width and wide empty margins either
+   side. `zoom` on the root lays the page out as Chrome's zoom does. It is stepped by window
+   width so the column stays near two thirds: a 1536 px window (a 1920 screen at 125%
+   scaling) gets 0.8, a full 1920 px window 1. Phones and small windows keep 100%. */
+
+@media (min-width: 1200px) {
+  html {
+    --z: 0.8;
+    zoom: var(--z);
+  }
+}
+
+@media (min-width: 1720px) {
+  html {
+    --z: 0.9;
+  }
+}
+
+@media (min-width: 1900px) {
+  html {
+    --z: 1;
+  }
+}
+
+/* Viewport units are not undone by `zoom`, so the full-bleed hero bands divide by it. */
+@media (min-width: 1200px) {
+  .hero::before,
+  .page-hero::before {
+    width: calc(100vw / var(--z));
+    margin-left: calc(-50vw / var(--z));
+  }
+}

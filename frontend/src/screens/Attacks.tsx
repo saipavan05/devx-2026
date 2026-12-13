@@ -3,7 +3,8 @@
 // it, and the unit test that pins the same rule. Nothing here is a live
 // attack; the dialog says so and gives the time of the recorded run.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useCalm } from "../ui/calm";
 import type { RedTeam } from "../App";
 import type { RedTeamAttempt } from "../lib/logs";
 import { runTimes, when } from "../ui/format";
@@ -166,7 +167,7 @@ const utc = (iso?: string) => (iso ? when(Date.parse(iso)) : null);
 
 /** One recorded attempt, replayed in beats, ending on the script's refusal. */
 export function Attempt({ a, tests, onClose }: { a: RedTeamAttempt; tests: UnitTests; onClose: () => void }) {
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const [beat, setBeat] = useState(reduce ? BEATS : 0);
   const panel = useRef<HTMLDivElement>(null);
   const n = ATTACK_NOTES[a.id];

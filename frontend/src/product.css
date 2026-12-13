@@ -1,4 +1,4 @@
-/* The product layer. Reads the semantic tokens in styles.css.
+/* C2 concept: the product layer. Reads the semantic tokens in styles.css.
    One bold surface (the cockpit picture); everything else stays quiet. */
 
 body {
@@ -627,6 +627,12 @@ body {
   color: var(--text-2);
   text-wrap: pretty;
   max-width: 62ch;
+}
+
+/* The simulator disclosure under a step: smaller, but still read. */
+.cap-note {
+  margin-top: 0.35rem;
+  font-size: var(--t-13);
 }
 
 .cap-kicker {
@@ -1349,7 +1355,7 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   .orbit,
   .orbit .agent,
   .spoke-lit {
@@ -1395,7 +1401,7 @@ body {
   font-size: var(--t-13);
 }
 
-/* === The story and proof screens ====================================================== */
+/* === From concept C1, on C2's tokens ================================================== */
 :root {
   --c-paper: var(--surface-0);
   --c-sheet: var(--surface-1);
@@ -1866,7 +1872,7 @@ body {
 }
 
 
-/* === The merged page ================================================================== */
+/* === R2: the merged page ============================================================== */
 
 .lede-note {
   display: block;
@@ -2324,7 +2330,7 @@ body {
   color: var(--text-3);
 }
 
-/* --- Responsive ----------------------------------------------------------------------------- */
+/* --- R2 responsive -------------------------------------------------------------------------- */
 
 @media (max-width: 1180px) {
   .steps-5,

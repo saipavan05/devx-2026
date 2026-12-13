@@ -6,13 +6,14 @@ import { existsSync, mkdirSync, copyFileSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 // Serves files from the rest of the repo, read-only, at fixed paths: the
-// deployment file, the red-team report, the final preprod run's decision log
-// and the vault validator (the page names its red-team unit tests and their
+// deployment file, the red-team report, the agent's decision logs (the final
+// 11 Dec run, and the live run that reached 13 Dec) and the vault validator (the page names its red-team unit tests and their
 // lines). Each is copied into dist/ on build when present.
 const served: Record<string, string> = {
   "/deployments/preprod.json": resolve(__dirname, "../deployments/preprod.json"),
   "/deployments/red-team-preprod.json": resolve(__dirname, "../deployments/red-team-preprod.json"),
   "/logs/agent-decisions.jsonl": resolve(__dirname, "../off-chain/agent-decisions.jsonl"),
+  "/logs/agent-preprod-live.jsonl": resolve(__dirname, "../off-chain/agent-preprod-live.jsonl"),
   "/source/vault.ak": resolve(__dirname, "../on-chain/validators/vault.ak"),
 };
 

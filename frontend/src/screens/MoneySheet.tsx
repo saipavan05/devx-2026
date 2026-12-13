@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useCalm } from "../ui/calm";
 import type { Connected, Live } from "../App";
 import { withdrawAmounts } from "../chain/decode";
 import { checkDeposit, openVault, parseAda, sendBuilt, withdrawBlocker } from "../chain/tx";
 import { transactBlocker } from "../lib/deployment";
 import type { ProviderInfo } from "../lib/provider";
-import { count, explorerUrl, middle, tokenPer1000Ada, units, vaultStatus } from "../ui/format";
+import { explorerUrl, middle, shareAmt, shareInput, tokenPer1000Ada, units, vaultStatus } from "../ui/format";
 import { TUSD_SOURCE } from "../ui/copy";
 import { Icon } from "../ui/parts";
 import { WalletButton } from "./WalletButton";
@@ -44,7 +45,7 @@ function plain(e: unknown): string {
 
 export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, onClose }: Props) {
   const { data, deployment } = live;
-  const reduce = useReducedMotion();
+  const reduce = useCalm();
   const [da, setDa] = useState("");
   const [burn, setBurn] = useState("");
   const [phase, setPhase] = useState<Phase>({ at: "idle" });
@@ -96,18 +97,18 @@ export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, on
 
   const daN = parseAda(da);
   const dep = data && limits ? checkDeposit(daN, reserves, shares, limits.minDepositLovelace, limits.depositCap) : null;
-  const burnN = /^\d+$/.test(burn.trim()) ? BigInt(burn.trim()) : 0n;
+  const burnN = parseAda(burn) ?? 0n;
   const burnWhy = withdrawBlocker(burnN, shares);
   const out = data && burnWhy === null ? withdrawAmounts(shares, reserves, burnN) : null;
-  const overHeld = held && mode === "withdraw" && burnN > held.shares ? `Your wallet holds ${count(held.shares)} shares.` : null;
+  const overHeld = held && mode === "withdraw" && burnN > held.shares ? `Your wallet holds ${shareAmt(held.shares)} shares.` : null;
   const shortTusd = held && mode === "deposit" && dep?.ok && dep.du > held.token ? `This deposit needs ${units(dep.du, 6)} tUSD; your wallet holds ${units(held.token, 6)}.` : null;
   const shortAda = held && mode === "deposit" && dep?.ok && daN! > held.lovelace ? `Your wallet holds ${units(held.lovelace, 2)} ADA.` : null;
 
   const gate =
     blocker ??
     (mode === "deposit" && !limits ? "The vault's Settings could not be read just now, so the minimum and cap cannot be checked. Try again from the top bar." : null) ??
-    (st && st.pending > 0n ? "A trade is in progress. Deposits and withdrawals reopen when it settles." : null) ??
-    (mode === "deposit" && limits?.paused ? "The operator has paused deposits. Withdrawals stay open." : null) ??
+    (st && st.pending > 0n ? "A trade is in progress, and deposits and withdrawals reopen when it settles." : null) ??
+    (mode === "deposit" && limits?.paused ? "The operator has paused deposits, but withdrawals stay open." : null) ??
     (!wallet ? null : wrongNet ? "Switch your wallet to preprod, then reconnect." : null);
   const inputWhy = mode === "deposit" ? (dep && !dep.ok && da.trim() !== "" ? dep.why : shortTusd ?? shortAda) : burn.trim() !== "" && burnWhy ? burnWhy : overHeld;
   const ready = !!wallet && gate === null && (mode === "deposit" ? !!dep?.ok && !shortTusd && !shortAda : burnWhy === null && !overHeld);
@@ -141,7 +142,7 @@ export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, on
   const after = dep?.ok && daN ? { total: shares + dep.shares, a: reserves.a + daN, u: reserves.u + dep.du } : null;
   const worth = after && dep?.ok && after.total > 0n ? { a: (dep.shares * after.a) / after.total, u: (dep.shares * after.u) / after.total, pct: (Number(dep.shares) / Number(after.total)) * 100 } : null;
   const per1000 = tokenPer1000Ada(reserves.u, reserves.a);
-  const pick = (part: bigint) => held && held.shares > 0n && setBurn(((held.shares * part) / 100n).toString());
+  const pick = (part: bigint) => held && held.shares > 0n && setBurn(shareInput((held.shares * part) / 100n));
 
   const verb = mode === "deposit" ? "Deposit" : "Withdraw";
   const label = phase.at === "building" ? "Building the transaction" : phase.at === "signing" ? "Sign in your wallet" : phase.at === "submitted" ? "Waiting for a block" : verb;
@@ -237,7 +238,7 @@ export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, on
           <div className="field">
             <label htmlFor="wd-shares">Shares to return</label>
             <div className="input-wrap">
-              <input ref={input} id="wd-shares" value={burn} onChange={(e) => setBurn(e.target.value)} inputMode="numeric" placeholder="0" autoComplete="off" spellCheck={false} />
+              <input ref={input} id="wd-shares" value={burn} onChange={(e) => setBurn(e.target.value)} inputMode="decimal" placeholder="0" autoComplete="off" spellCheck={false} />
               <span className="input-unit">shares</span>
             </div>
             <div className="parts" role="group" aria-label="Part of your shares">
@@ -274,7 +275,7 @@ export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, on
               )
             ) : burnWhy === null ? (
               <p className="flow-v tnum">
-                {count(burnN)} <span>shares</span>
+                {shareAmt(burnN)} <span>shares</span>
               </p>
             ) : (
               <p className="flow-v quiet">Enter shares</p>
@@ -290,15 +291,15 @@ export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, on
                 worth ? (
                   <>
                     <p className="flow-v tnum">
-                      {worth.pct.toFixed(1)}% <span>of the vault</span>
+                      {shareAmt(dep.shares)} <span>shares</span>
                     </p>
                     <p className="flow-sub tnum">
-                      worth {units(worth.a, 2)} ADA + {units(worth.u, 2)} tUSD today, as {count(dep.shares)} shares
+                      worth {units(worth.a, 2)} ADA + {units(worth.u, 2)} tUSD today, {worth.pct.toFixed(1)}% of the vault
                     </p>
                   </>
                 ) : (
                   <p className="flow-v tnum">
-                    {count(dep.shares)} <span>shares</span>
+                    {shareAmt(dep.shares)} <span>shares</span>
                   </p>
                 )
               ) : (
@@ -324,7 +325,7 @@ export function MoneySheet({ mode, live, wallet, provider, onDone, onConnect, on
 
         {wallet && (
           <p className="sheet-wallet tnum">
-            {wallet.name}: {held ? `${units(held.lovelace, 2)} ADA, ${units(held.token, 2)} tUSD, ${count(held.shares)} shares` : "reading balance"}
+            {wallet.name}: {held ? `${units(held.lovelace, 2)} ADA, ${units(held.token, 2)} tUSD, ${shareAmt(held.shares)} shares` : "reading balance"}
           </p>
         )}
 
