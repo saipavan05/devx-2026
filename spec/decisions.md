@@ -39,8 +39,8 @@ Design decisions and the reasons for them, newest last.
 9. **Clean state value.** The state UTxO may hold only ADA, tUSD and the
    thread NFT, and a leg only ADA, tUSD and its ORD marker, so junk tokens
    cannot bloat them.
-10. **No free fee-clock resets.** `ChargeFees` with zero shares is refused
-    once the high-water mark is set.
+10. **No free fee-clock resets.** `ChargeFees` with zero shares is
+    refused.
 11. **Settings output holds 12 ADA.** The library's default minimum (1.5 ADA)
     is too small for the `VaultSettings` record and a pending proposal of the
     same size.
@@ -57,8 +57,9 @@ Design decisions and the reasons for them, newest last.
     asset. This shows what atomic settlement makes possible. (b) Real DEXes
     as they are today, Minswap V2 and SundaeSwap, which execute through
     batchers. These are not atomic, so the claim for this feature is low risk,
-    bounded by the loss budget, not risk-free. Both accept orders that name a
-    script as canceller and receiver, so the vault can place and cancel them.
+    with trading stopped once losses pass the loss budget, not risk-free. Both
+    accept orders that name a script as canceller and receiver, so the vault
+    can place and cancel them.
     The project's own order book is not a venue the vault quotes on; the vault only
     takes orders that others post there.
 15. **Splash and Genius Yield are not used.** To our knowledge Splash allows
@@ -103,3 +104,10 @@ Design decisions and the reasons for them, newest last.
     first deposit cannot set a coarse share price. The performance fee and its
     high-water mark are gone: measuring growth in kind without an oracle could
     charge a fee after a loss. The management fee stays.
+22. **A floor on shares outstanding.** A sole holder could withdraw down to
+    one share and then raise that share's price with a donation merged into
+    the vault, so that later deposits round down to few shares. A review of
+    the script found this, and the red-team run on the rehearsal deployment
+    showed it on preprod: that script accepted `withdraw-to-one-share`.
+    `Deposit` and `Withdraw` now leave shares outstanding at 0 or at least
+    1 000 000, and the final vault refused the same attack.

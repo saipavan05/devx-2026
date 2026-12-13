@@ -1,0 +1,121 @@
+{
+  "network": "preprod",
+  "vaultAddress": "addr_test1wrxfymqp6lk6whcdg28edk7cxt5tys4rgns39pew3nmnmdquyyqqn",
+  "vaultPolicy": "cc926c01d7eda75f0d428f96dbd832e8b242a344e112872e8cf73db4",
+  "settingsPolicy": "a85678702500ce873f04e0346ca808ac09911bec9afcc2be7d16564c",
+  "settingsTokenName": "73657474696e6773",
+  "tokenPolicy": "2683585ff7507ed47ab20d4343a30bd656bed81d8e9c510ffed820b0",
+  "tokenName": "74555344",
+  "venueAddresses": [
+    "addr_test1xrdf2f2x8pq3wwk3yv936ksmt59rz94mm66yzge8zj9pk7kvjfkqr4ld5a0s6s50jmdasvhgkfp2x38pz2rjar8h8k6qaa4kzh",
+    "addr_test1xqksvmzxruml8fqa9vh90hctluzvmudv0xwsdjcs8a59lukvjfkqr4ld5a0s6s50jmdasvhgkfp2x38pz2rjar8h8k6qmlzdc9"
+  ],
+  "settings": {
+    "seedUtxo": {
+      "txHash": "4f6a0dfd017566274cab10ee6ed55e60fbbaf81ffe34f09608e386eddf464d24",
+      "outputIndex": 0
+    },
+    "authKeyHash": "11e4f0712aa2160b2eae66412464b2f735fbe90a41682508bcb999c0",
+    "applyDelay": 0
+  },
+  "vault": {
+    "settingsPolicy": "a85678702500ce873f04e0346ca808ac09911bec9afcc2be7d16564c",
+    "settingsName": "73657474696e6773",
+    "tokenPolicy": "2683585ff7507ed47ab20d4343a30bd656bed81d8e9c510ffed820b0",
+    "tokenName": "74555344",
+    "seed": {
+      "txHash": "5265cde5445810aa74c8193333db7632272423b88c00d9c2217aef3d3e5bec4e",
+      "outputIndex": 1
+    }
+  },
+  "scriptRefs": {
+    "vault": {
+      "txHash": "0d0cbe4e9d4e7842e84a820c7a6a2b21be0bb54afa14f521d1ea006c5f7c65b5",
+      "outputIndex": 0
+    },
+    "orderBook": {
+      "txHash": "5319c9a4e313e5c47e3ed2b8a34796ae6b46b2eb1f45e258368275984a1ef76c",
+      "outputIndex": 0
+    }
+  },
+  "venues": {
+    "minswap": {
+      "orderHash": "da9525463841173ad1230b1d5a1b5d0a3116bbdeb4412327148a1b7a",
+      "orderAddress": "addr_test1xrdf2f2x8pq3wwk3yv936ksmt59rz94mm66yzge8zj9pk7kvjfkqr4ld5a0s6s50jmdasvhgkfp2x38pz2rjar8h8k6qaa4kzh",
+      "lpAsset": {
+        "policy": "d6aae2059baee188f74917493cf7637e679cd219bdfbbf4dcbeb1d0b",
+        "name": "6ec7c72e118a0b8bfad06408e1da769f0907beffeccd7f905426ee76fc504d5d"
+      },
+      "orderScriptRef": {
+        "txHash": "97d026ed4fa9997e8615f181d08f671b7d0d9b1ed33b7c2aa33279ec8a94f3c4",
+        "outputIndex": 0
+      },
+      "batcherFee": "2000000"
+    },
+    "sundae": {
+      "orderHash": "2d066c461f37f3a41d2b2e57df0bff04cdf1ac799d06cb103f685ff2",
+      "orderAddress": "addr_test1xqksvmzxruml8fqa9vh90hctluzvmudv0xwsdjcs8a59lukvjfkqr4ld5a0s6s50jmdasvhgkfp2x38pz2rjar8h8k6qmlzdc9",
+      "orderScriptRef": {
+        "txHash": "b5ad7198aaca2bee2813a4568af5f21db4dfa704fa0f783359a7e4b9857efcbe",
+        "outputIndex": 0
+      },
+      "poolNft": {
+        "policy": "a7a054cbb875e4882f1f3248a078643e66f3d00271c0a74f4d85b477",
+        "name": "000de14030e0f2a46cf6e68cc76876f8e0ff2241876d5a0f75b1ba43c66b954b"
+      },
+      "priceNum": "53",
+      "priceDen": "100",
+      "feeBps": "50",
+      "config": "00e9364343e08e20c13994e753b462def14bff956fd6b53245273ec5f8f0a887",
+      "swapModule": "e6d77b2d7cca04e2c9b8af99ed0a798cbd69e702fa1c2d8fde989dae",
+      "fairnessModule": "ab835b719a82f620d5517b7fe846b4db1c8caadd024befe63efce5b6",
+      "budget": "1280000"
+    }
+  },
+  "vaultHash": "cc926c01d7eda75f0d428f96dbd832e8b242a344e112872e8cf73db4",
+  "stakeAddress": "stake_test17rxfymqp6lk6whcdg28edk7cxt5tys4rgns39pew3nmnmdquv6che",
+  "orderBookHash": "489fd3a6541c0f01ad20d83bd921becd14e9143083710ddb2cdfc68c",
+  "orderBookAddress": "addr_test1wpyfl5ax2swq7qddyrvrhkfphmx3f6g5xzphzrwm9n0udrqqyplzj",
+  "settingsAddress": "addr_test1wz59v7rsy5qvapelqnsrgm9gpzkqnygmajd0es4705t9vnqs2pydk",
+  "settingsUtxo": {
+    "txHash": "58682cd162df8c27feb2c23844173ff2bb80801ee38baaae687207e200bdda30",
+    "outputIndex": 0
+  },
+  "limits": {
+    "paused": false,
+    "agent": "11e4f0712aa2160b2eae66412464b2f735fbe90a41682508bcb999c0",
+    "minProfitLovelace": "1000000",
+    "minProfitToken": "500000",
+    "maxLegLovelace": "200000000",
+    "maxLegToken": "100000000",
+    "maxBatcherFee": "2500000",
+    "maxPriceDeviationBps": "300",
+    "maxLegsPerWindow": "2",
+    "maxWindowMs": "1800000",
+    "withdrawWindowMs": "600000",
+    "periodMs": "86400000",
+    "maxLossPerPeriod": "10000000",
+    "depositCap": "20000000000",
+    "minDepositLovelace": "1000000000",
+    "mgmtFeeBps": "200",
+    "feeRecipient": "addr_test1qqg7fur3923pvzew4enyzfryktmnt7lfpfqksfgghjuens84kr3vs4yk3hh2lupx3u00yqjtc8u0ajcffj2zd0ugpnkqaeh3k4"
+  },
+  "firstDeposit": {
+    "lovelace": "1000000000",
+    "token": "459881833",
+    "shares": "1000000000"
+  },
+  "txs": {
+    "launch": "ed8396458b2b6c55cbcdaa14479ed429dd70963bc138b1466dd1f8a3ff2e46db",
+    "init": "4c1610e3b92ec581d5b7d5514967fa8080be5b5aa55494f977bf7a7ad4a8c9c5",
+    "register": "d5bed51a2a2822a1aa8147f38b901d1329a1254eddbdea3e332bc60dde6239c2",
+    "ref-vault": "0d0cbe4e9d4e7842e84a820c7a6a2b21be0bb54afa14f521d1ea006c5f7c65b5",
+    "ref-order-book": "5319c9a4e313e5c47e3ed2b8a34796ae6b46b2eb1f45e258368275984a1ef76c",
+    "ref-minswap-order": "97d026ed4fa9997e8615f181d08f671b7d0d9b1ed33b7c2aa33279ec8a94f3c4",
+    "propose": "4581b34c0f0a2d5acaf3bc424ad7b3662fcfbd2e0171e41006be08f49f834fea",
+    "apply": "58682cd162df8c27feb2c23844173ff2bb80801ee38baaae687207e200bdda30",
+    "deposit": "d81c2d6352fadc1d306488656370992ada4a35731d167e4b7fc4464edcccc6fd"
+  },
+  "explorer": "https://preprod.cardanoscan.io/transaction/",
+  "deployedAt": "2026-12-11T17:30:59.405Z"
+}

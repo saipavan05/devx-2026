@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 import { deserializeDatum, resolveDataHash, serializeAddressObj, serializeData } from "@meshsdk/core";
 
 import { hasBundledBlueprint } from "./contract.js";
+import type { Deployment } from "./deployment.js";
 import { SUNDAE_PREPROD, sundaeCancelSpend, sundaeLeg } from "./dex/sundae.js";
 import { HandoffVault, type VaultSettingsInstance } from "./handoff.js";
 import {
@@ -407,5 +410,16 @@ describe.skipIf(!hasBundledBlueprint())("vault scripts", () => {
     expect(s.ordUnit).toBe(s.vaultHash + "4f5244");
     expect(s.vaultAddress.startsWith("addr_test1")).toBe(true);
     expect(s.orderBookAddress).not.toBe(s.vaultAddress);
+  });
+
+  it("built from this blueprint, match the preprod deployment", () => {
+    const dep = JSON.parse(
+      readFileSync(new URL("../../deployments/preprod.json", import.meta.url), "utf8"),
+    ) as Deployment;
+    const s = vaultScripts(dep.vault, 0);
+    expect(s.vaultHash).toBe(dep.vaultHash);
+    expect(s.vaultAddress).toBe(dep.vaultAddress);
+    expect(s.orderBookHash).toBe(dep.orderBookHash);
+    expect(s.orderBookAddress).toBe(dep.orderBookAddress);
   });
 });

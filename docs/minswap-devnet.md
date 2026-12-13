@@ -33,12 +33,13 @@ Six validators, all Plutus V2, compiled with Aiken v1.0.24:
 
 Derivation order (from `src/script.ts` upstream): seed out-ref → authen policy
 id → pool hash → pool-batching hash → expired-cancel hash (no params) → order
-hash → factory hash. Nothing is a hard-coded mainnet constant: there is no
-batcher licence token in the code (Minswap's specification mentions one; the code only checks
+hash → factory hash. To our knowledge nothing is a hard-coded mainnet
+constant: there is no batcher licence token in the code (Minswap's
+specification mentions one; the code only checks
 `GlobalSetting.batchers[batcher_index]`), so a private deployment with its own
 batcher is possible.
 
-Constants that matter (`lib/amm_dex_v2/utils.ak`): token names `MSF`, `MSP`,
+Constants that matter, to our knowledge (`lib/amm_dex_v2/utils.ak`): token names `MSF`, `MSP`,
 `MSGS`; `min_pool_ada` = 4 500 000 lovelace (their specification says 3 ADA; the code
 wins); LP name = `sha3_256(sha3_256(policyA‖nameA) ‖ sha3_256(policyB‖nameB))`
 (SHA3, not SHA2 as their specification says); fee denominator 10 000, base fee 5–2 000;

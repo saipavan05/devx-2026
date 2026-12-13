@@ -42,7 +42,7 @@ read from the venues' own pool UTxOs, given as reference inputs.
 | No deposits, withdrawals or fee charges while legs are out | `pending` |
 | Every deposit brings at least `min_deposit_lovelace` | `Deposit` |
 | Shares outstanding are 0 or at least 1 000 000 | `Deposit`, `Withdraw` |
-| Settings change only by Propose then a timelocked Apply | the library's `settings_typed` validator, used as-is |
+| Settings change only by Propose, then Apply after a configured delay (0 on the preprod demo) | the library's `settings_typed` validator, used as-is |
 
 ## Actors
 
@@ -77,7 +77,7 @@ single-field record (`VaultSettingsDatum { settings }`) because
 |---|---|
 | `paused` | No `Arbitrage`, `Open` or `Deposit`. `Withdraw`, `Merge`, `Cancel` and `ChargeFees` stay open. |
 | `agent` | Verification-key hash that signs `Arbitrage` and `Open`, and may `Cancel` before the window end. |
-| `venues` | `Pairs<Credential, Venue>`: approved order credentials, in order. `Venue` is `MinswapV2 { rule, lp_asset }` (the ADA/tUSD pool the order must name; its pool UTxO holds the `MSP` token under `lp_asset`'s policy) or `Sundae { rule, swap_module, other_constraints, pool_nft, price_num, price_den, fee_bps }` (the swap module, the exact list of other constraint modules, the pool's identifying token, and the pool's constant-sum curve: `price_num / price_den` tUSD per lovelace and its fee, which a SundaeSwap v4 pool does not keep in its datum). `rule` is a library `DataCheck` on the order datum. |
+| `venues` | `Pairs<Credential, Venue>`: approved order credentials, in order. `Venue` is `MinswapV2 { rule, lp_asset }` (the ADA/tUSD pool the order must name; its pool UTxO holds the `MSP` token under `lp_asset`'s policy) or `Sundae { rule, swap_module, other_constraints, pool_nft, price_num, price_den, fee_bps }` (the swap module, the exact list of other constraint modules, the pool's identifying token, and the pool's constant-sum curve: `price_num / price_den` tUSD per lovelace and its fee, which to our knowledge a SundaeSwap v4 pool does not keep in its datum). `rule` is a library `DataCheck` on the order datum. |
 | `allowed_assets` | `Pairs<PolicyId, List<AssetName>>` that may move, library semantics. |
 | `min_profit_lovelace`, `min_profit_token` | Smallest gain an arbitrage or a window must lock in, in either asset. |
 | `max_leg_lovelace`, `max_leg_token` | Most lovelace and most tUSD that the legs of one window may hold in total. |
@@ -358,7 +358,7 @@ way round; the output is capped at the pool's reserve. Its price is
 | Fee clock reset by zero-fee charges | Zero charges refused. |
 | Drain a leg or return through another action | Marker hygiene. |
 | A stranger stretches the close to push `trade_after` far ahead | Closing transactions are valid for at most 15 minutes. |
-| Settings changed abruptly | Library Propose/Apply with a delay; the pending value is public. |
+| Settings changed abruptly | Library Propose/Apply; the pending value is public, and Apply comes after a configured delay (0 on the preprod demo) that sets how long depositors have to react. |
 
 ## Limits
 
@@ -383,17 +383,17 @@ Known limits of the design.
   chain a missing pool and an unreferenced one look the same.
 - The close reads `venues` from the Settings current at the close, so an
   Apply in the middle of a window changes which pools value it. This needs
-  governance and the timelock; storing the pool set in `Window` at `Open`
+  a governed Settings change; storing the pool set in `Window` at `Open`
   would remove it.
 - A pool is found by its NFT, not its address. This is safe while only the
-  venue's factory mints that NFT and the pool script keeps it, as for
-  Minswap V2 and SundaeSwap.
+  venue's factory mints that NFT and the pool script keeps it, as to our
+  knowledge holds for Minswap V2 and SundaeSwap.
 - Settings checks do not cover `venues = []` (the close then uses `Open`'s
   price alone), a negative `withdraw_window_ms`, a SundaeSwap `fee_bps` above
-  10 000 (every `Open` fails) or `min_deposit_lovelace`. All need governance
-  and the timelock. The `Cancel` or `Merge` that closes the books still needs
-  valid Settings, so under bad Settings the last leg and every withdrawal wait
-  for the repair.
+  10 000 (every `Open` fails) or `min_deposit_lovelace`. All need a
+  governed Settings change. The `Cancel` or `Merge` that closes the books
+  still needs valid Settings, so under bad Settings the last leg and every
+  withdrawal wait for the repair.
 - The red-team run counts a vault script failure as the attack refused; it
   does not check which rule failed, and a few attacks change more than one
   thing.
