@@ -1,13 +1,14 @@
 # Preprod deployment and live runs
 
 The vault was deployed to Cardano preprod on 11 December 2026 and run there
-the same evening. This page lists the deployment, the test market it trades
-on, and every transaction of the live runs. The machine-readable record is
+the same evening, and again on 13 December 2026. This page lists the
+deployment, the test market it trades on, and every transaction of the live
+runs. The machine-readable record is
 [deployments/preprod.json](../deployments/preprod.json), and the red-team
 report is [deployments/red-team-preprod.json](../deployments/red-team-preprod.json).
 
 Transaction links go to `https://preprod.cardanoscan.io/transaction/<hash>`.
-Times are UTC on 11 December 2026.
+Times are UTC, on 11 December 2026 unless a section gives another date.
 
 ## Summary
 
@@ -16,6 +17,7 @@ Times are UTC on 11 December 2026.
 | Feature 2, paired legs at SundaeSwap and Minswap V2 | Both legs filled; the vault gained 7.858121 ADA and 0.502513 tUSD, with a booked loss of 0 |
 | Feature 1, order-book arbitrage | One transaction took two crossing orders; the vault gained 9.600000 ADA |
 | Red team against the live vault | 9 attacks refused by the vault script, 2 stages skipped with reasons |
+| 13 December live run | An order-book arbitrage gained 9.600000 ADA; paired legs at SundaeSwap and Minswap V2 gained 12.055672 ADA and 0.502513 tUSD |
 
 Over both runs the vault went from 1,002.000000 ADA and 480.437484 tUSD to
 1,019.458121 ADA and 480.939997 tUSD. Shares outstanding stayed at
@@ -131,6 +133,90 @@ orders left from the rehearsal, since the order-book script is the same.
 Vault before: 1,009.858121 ADA and 480.939997 tUSD. Vault after:
 1,019.458121 ADA and 480.939997 tUSD, a gain of 9.600000 ADA. The agent's
 wallet paid the transaction fee.
+
+## 13 December 2026: live run
+
+On 13 December the agent ran again against the same deployment and the same
+Settings, after the vault had been pre-filled and a visitor wallet had
+deposited through the site. Times are UTC on 13 December 2026. The agent's
+decisions are in [off-chain/agent-preprod-live.jsonl](../off-chain/agent-preprod-live.jsonl),
+from 12:15 onward; the balances below are read from the vault's state outputs
+on chain.
+
+Shares are counted here in on-chain units. The site shows one share as
+1,000,000 units, so 980,913,270 units are 980.91 shares on the site.
+
+### Before the run
+
+After 11 December the vault held 1,019.458121 ADA and 480.939997 tUSD, with
+1,000,000,000 shares outstanding. A first deposit of 1,000 ADA into a vault
+that small would have been about half of it, so the vault was pre-filled.
+
+| Time | Step | Transaction |
+|---|---|---|
+| 11:17 | Deposit from the operator's wallet: 9,000 ADA and 4,245.843831 tUSD for 8,828,219,437 shares | [481acfe6…](https://preprod.cardanoscan.io/transaction/481acfe6e6375303d8e6e5d6ded41367b06337d9914873f562bf159388d94a6e) |
+| 11:21 | Deposit from a second wallet: 8,900 ADA and 4,198.667789 tUSD for 8,730,128,110 shares | [58e0370a…](https://preprod.cardanoscan.io/transaction/58e0370ad2277dccf63cb553f230d11ecda7801918f9fde5da277569693f9996) |
+| 11:33 | The second wallet withdraws 50,000,000 shares for 50.972906 ADA and 24.046999 tUSD | [d7271b7d…](https://preprod.cardanoscan.io/transaction/d7271b7dbd183416cd700af4dab856f711adc79f872392c11cf81b2aa0580de8) |
+
+Vault after the pre-fill: 18,868.485215 ADA and 8,901.404618 tUSD.
+
+### The trades
+
+The outside orders and both price pushes came from the market simulator's
+wallet, the same test wallet as on 11 December. Each price push is a swap
+order of ADA for tUSD at the Minswap V2 order contract; the order carries
+4 ADA on top of the amount swapped, for the batcher fee and the order
+deposit. Selling ADA into the Minswap pool lowers its ADA price and widens
+the gap to SundaeSwap's fixed 0.53 tUSD per ADA.
+
+| Time | Step | Transaction |
+|---|---|---|
+| 11:57 | The simulator posts an order on the order book, holding 50 ADA | [907c5561…](https://preprod.cardanoscan.io/transaction/907c5561630ff09c418d2a2c1a0fcebaee6414e597f8a884e7201c5269d352a7) |
+| 12:03 | First price push: a Minswap V2 order to swap 300 ADA (304 ADA sent) | [cb70b0aa…](https://preprod.cardanoscan.io/transaction/cb70b0aabe8b065509c937fa9549f71906bb8cc3ff401cc227a013b8c31cfd74) |
+| 12:04 | The Minswap batcher executes it: 300 ADA into the pool, 150.195042 tUSD back to the simulator's wallet | [ec80bd2e…](https://preprod.cardanoscan.io/transaction/ec80bd2e0955d6dcd8e174c0ee063d632757d1b9e667f2c90f902372d71f2a88) |
+| 12:13 | Visitor deposit through the site: 1,000 ADA and 471.760426 tUSD for 980,913,270 shares | [0ebb0f48…](https://preprod.cardanoscan.io/transaction/0ebb0f48d564224490fd3e4a0cc566f902c3ac518f266d2c239991ca50dbdf05) |
+| 12:16 | Arbitrage on two crossing orders, `9dae3c70…#0` (posted on 11 December) and `907c5561…#0`: in one transaction the vault sells 38.4 ADA to the bid for 19.2 tUSD and buys 48 ADA from the ask for 19.2 tUSD | [3bda5f2a…](https://preprod.cardanoscan.io/transaction/3bda5f2a21a45c219abb645dc47adf252f43e21aff5d823c00da8d18fbf660b5) |
+| 12:16 to 12:20 | No transaction. In 11 decisions the agent found no paired trade to open (see below) | |
+| 12:20 | Second price push: a Minswap V2 order to swap 320 ADA (324 ADA sent) | [9ef64ff1…](https://preprod.cardanoscan.io/transaction/9ef64ff1dd243b9da744a2e9caa4a92ab92b029d5cacbf54e0de628f30599bbf) |
+| 12:20 | The Minswap batcher executes it: 320 ADA into the pool, 154.159427 tUSD back to the simulator's wallet | [58f85a6f…](https://preprod.cardanoscan.io/transaction/58f85a6feff7a35189c488e144ed36d629e1416d0ecdf59d23b3e23377ce9ae0) |
+| 12:21 | Open: a SundaeSwap leg offering 190.580285 ADA for at least 100 tUSD, and a Minswap leg selling 100 tUSD for at least 204.886377 ADA. If both fill at their limits, the vault gains at least 11.026092 ADA. | [6fa62356…](https://preprod.cardanoscan.io/transaction/6fa62356fa77d0c6a7e6c85ad2c4fe8a6a13428ce1b508fafe92045b4cdd7aa8) |
+| 12:21 | SundaeSwap executes its leg: 2 ADA and 100.502513 tUSD return to the vault | [aaf2afdb…](https://preprod.cardanoscan.io/transaction/aaf2afdbd73bddecc04c9b337ebdb061a1b7916d6e0b171196d9a93993772efd) |
+| 12:21 | Minswap executes its leg: 207.915957 ADA return to the vault | [86007aa1…](https://preprod.cardanoscan.io/transaction/86007aa189b7cbbeb070933682bf61e9afdafe3517969c7339541e954a49cc4c) |
+| 12:22 | Merge both returns and close the books | [cce25c92…](https://preprod.cardanoscan.io/transaction/cce25c92ff1e4cccb1f4461fd7f419ff00eae8501b8440b0b704a69c18e49f19) |
+| 12:25 | The visitor withdraws 490,456,635 shares, half its holding, for 500.544975 ADA and 235.892858 tUSD | [5c48e453…](https://preprod.cardanoscan.io/transaction/5c48e45380a20e6cd7a7a9fa52533d3ac0b0ab0f486170c7415b680bb4562e84) |
+
+Both legs executed 47 seconds after Open, in the same block.
+
+### The declined paired trade
+
+Between the arbitrage and the second price push, from 12:16:47 to 12:20:10,
+the agent logged 11 decisions not to trade. Each gives the same reason: no
+crossed pair on the order book, and no profitable window for a paired
+trade. At SundaeSwap's and Minswap's spot prices, a round trip of 1 ADA
+(SundaeSwap, then Minswap) returned 1.041 ADA at 12:16:47 and 1.037 ADA from
+12:18:49, before 3.28 ADA of batcher fees for the two legs. The agent sizes
+each leg from the pool's quote for that size, which includes the price
+impact, less a slippage margin, and found no size within the limits at
+which both legs, filled at their limits, would leave the vault with no loss
+and the minimum gain. After the second push, at 12:20:30, the agent decided
+to open the pair above.
+
+### Vault balances
+
+| Point | ADA | tUSD | Shares outstanding |
+|---|---|---|---|
+| After the pre-fill | 18,868.485215 | 8,901.404618 | 18,508,347,547 |
+| After the visitor's deposit | 19,868.485215 | 9,373.165044 | 19,489,260,817 |
+| After the arbitrage, before Open | 19,878.085215 | 9,373.165044 | 19,489,260,817 |
+| After the merge | 19,890.140887 | 9,373.667557 | 19,489,260,817 |
+| After the visitor's withdrawal | 19,389.595912 | 9,137.774699 | 18,998,804,182 |
+
+The arbitrage gained 9.600000 ADA. The paired legs gained 12.055672 ADA and
+0.502513 tUSD, against the 11.026092 ADA the limits guaranteed. With the
+shares unchanged across the trades, the ADA behind 1,000,000 share units
+went from 1.019458 to 1.020569, and the tUSD from 0.480940 to 0.480966.
+The gaps were made by the team's own pushes and orders, so these figures
+show the mechanism and are not a return.
 
 ## Red team on preprod
 

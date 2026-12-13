@@ -1,10 +1,12 @@
-// Outside traders: posts order_book orders that cross, so the
+// Outside traders for the demo: posts order_book orders that cross, so the
 // vault's arbitrage has something to take, and swaps against the Minswap pool
 // so its price moves.
 //
 //   npx tsx src/scripts/simulator.ts [--once] [--interval <seconds>] [--book-only]
 //
 // --book-only posts the crossing orders and places no pool swap.
+// --sell-ada <n> (preprod) places one Minswap order selling n ADA into our pool and
+// exits, which lowers the pool's tUSD-per-ADA price so a gap opens against SundaeSwap.
 //
 // Wallet: SIM_MNEMONIC_ENV names the variable that holds the mnemonic, and
 // SIM_ENV_FILE is the env file that holds it. The mnemonic is never printed.
@@ -13,7 +15,7 @@
 // Devnet (INDEXER_URL set): SIM_MINSWAP_DEPLOYMENT names a JSON file with the
 // MinswapDeployment of the devnet pool. The wallet must hold tUSD and be the
 // pool's batcher (the operator), which executes its own swap at once.
-// Preprod (otherwise; Koios, or PROVIDER/PROVIDER_KEY): swap orders go to the project's
+// Preprod (otherwise; Koios, or PROVIDER/PROVIDER_KEY): swap orders go to our
 // ADA/tUSD Minswap V2 pool and wait for its batcher.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,15 +23,15 @@ import { fileURLToPath } from "node:url";
 import { config as loadDotenv, parse } from "dotenv";
 import { deserializeAddress, MeshWallet, output, scriptAddress, serializeAddressObj, TxBuilder } from "@meshsdk/core";
 
-import { type Chain, chainFromEnv, readIdentity } from "../agent/config.js";
+import { type Chain, chainFromEnv, readIdentity, venuesFromDeployment } from "../agent/config.js";
 import { MinswapDevnet, type MinswapDeployment } from "../dex/minswap-devnet.js";
 import { type HandoffContext, jsonToData, placeBookOrder, RETURN_DATUMS } from "../handoff.js";
 import { waitForTx } from "../node.js";
-import { type AssetClass, type OrderDatum, vaultScripts } from "../vault.js";
+import { type AssetClass, type OrderDatum, poolOut, vaultScripts } from "../vault.js";
 
 const ADA = 1_000_000n;
 const PREPROD_TUSD: AssetClass = { policy: "2683585ff7507ed47ab20d4343a30bd656bed81d8e9c510ffed820b0", name: "74555344" };
-// Minswap V2 preprod: order script, LP asset and pool script of the project's ADA/tUSD pool.
+// Minswap V2 preprod: order script, LP asset and pool script of our ADA/tUSD pool.
 const MS_ORDER_HASH = "da9525463841173ad1230b1d5a1b5d0a3116bbdeb4412327148a1b7a";
 const MS_POOL_HASH = "d6ba9b7509eac866288ff5072d2a18205ac56f744bc82dcd808cb8fe";
 const MS_LP: AssetClass = { policy: "d6aae2059baee188f74917493cf7637e679cd219bdfbbf4dcbeb1d0b", name: "6ec7c72e118a0b8bfad06408e1da769f0907beffeccd7f905426ee76fc504d5d" };
@@ -102,7 +104,7 @@ async function devnetSwap(chain: Chain, wallet: MeshWallet, tusd: AssetClass, ro
 
 type KoiosUtxo = { tx_hash: string; inline_datum?: { value: { fields: { int: number }[] } }; asset_list?: { policy_id: string; asset_name: string; quantity: string }[] };
 
-/** Places a Minswap V2 swap order against the project's pool; its batcher executes it later. */
+/** Places a Minswap V2 swap order against our pool; its batcher executes it later. */
 async function preprodSwap(chain: Chain, wallet: MeshWallet, aToB: boolean, amountIn: bigint): Promise<void> {
   const me = await wallet.getChangeAddress();
   const { pubKeyHash, stakeCredentialHash } = deserializeAddress(me);
@@ -114,18 +116,11 @@ async function preprodSwap(chain: Chain, wallet: MeshWallet, aToB: boolean, amou
     ],
   };
   const noDatum = { constructor: 0, fields: [] };
-  const rows = (await (await fetch("https://preprod.koios.rest/api/v1/credential_utxos", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ _payment_credentials: [MS_POOL_HASH], _extended: true }),
-  })).json()) as KoiosUtxo[];
-  const pool = rows.find((u) => u.asset_list?.some((a) => a.policy_id === MS_LP.policy && a.asset_name === MS_LP.name && BigInt(a.quantity) > 1000n));
-  if (!pool?.inline_datum) throw new Error("pool UTxO not found");
-  const f = pool.inline_datum.value.fields;
-  const rA = BigInt(f[4]!.int), rB = BigInt(f[5]!.int), fee = BigInt(f[6]!.int);
-  const [rIn, rOut] = aToB ? [rA, rB] : [rB, rA];
-  const inFee = amountIn * (10000n - fee);
-  const quote = (rOut * inFee) / (rIn * 10000n + inFee);
+  // The pool is read through the chain provider (Koios, or Blockfrost when Koios's free limit is reached).
+  const id = readIdentity();
+  if (!id?.venues) throw new Error("AGENT_VAULT_PARAMS must name deployments/preprod.json (its venues)");
+  const { pool } = await venuesFromDeployment(chain, id.venues, PREPROD_TUSD, { ...process.env, AGENT_SUNDAE: "preprod" }).pools.minswap!();
+  const quote = poolOut(pool, aToB, amountIn);
   const minRecv = (quote * 98n) / 100n;
   const BATCHER = 2_000_000n, DEPOSIT = 2_000_000n, TIP = 300_000n;
   const datum: Record<string, unknown> = {
@@ -188,6 +183,12 @@ async function main(): Promise<void> {
   const chain = await chainFromEnv();
   const wallet = await loadWallet(chain);
   say(`${chain.devnet ? "devnet" : "preprod"}, wallet ${await wallet.getChangeAddress()}`);
+  const sell = args.indexOf("--sell-ada");
+  if (sell >= 0) {
+    if (chain.devnet) throw new Error("--sell-ada is for preprod");
+    await preprodSwap(chain, wallet, true, BigInt(args[sell + 1]!) * ADA);
+    return;
+  }
   for (let n = 0; ; n++) {
     try {
       await round(chain, wallet, n, args.includes("--book-only"));

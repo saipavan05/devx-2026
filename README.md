@@ -278,7 +278,11 @@ in the repository; it is not part of the vault.
 The vault bounds what the agent can do; it does not make the agent trade
 well. A window can still lose money, and the window that crosses the loss
 budget books its whole loss before trading stops. Spot prices from a
-shallow pool can be pushed, and several liveness issues remain. These, the
+shallow pool can be pushed, and several liveness issues remain. The vault
+has no funding phase yet: the product will open each vault with one, in which
+it takes deposits but no trades until it reaches a target size, so that no
+depositor holds most of a small pool and trades are large enough to cover
+their fees. These, the
 design decisions behind them and the path to mainnet are set out in
 [docs/decisions-and-limitations.md](docs/decisions-and-limitations.md).
 

@@ -162,6 +162,16 @@ reference scripts.
   so a new depositor pays for time before entering and a leaver escapes it.
 - **The last withdrawer leaves 2 ADA**, because the ledger keeps a minimum in
   every UTxO.
+- **No funding phase yet.** The agent may trade as soon as the vault holds a
+  first deposit. In a small vault one depositor can hold most of the shares,
+  and the per-trade caps, which follow the vault's size, allow only trades too
+  small to cover the batcher fees. Shares are still priced fairly: each
+  deposit buys at the vault's current value per share. When the preprod vault
+  held about 1,019 ADA, a 1,000 ADA deposit would have bought 49.5% of it. On
+  13 Dec 2026 the team filled it with deposits to about 18,870 ADA, so that a
+  visitor's 1,000 ADA deposit is about 5% of it. After the live run the team
+  withdrew about 4,000 ADA of its own shares (tx `905e4aaa…`), leaving about
+  15,390 ADA, so that deposits fit under the 20,000 ADA cap.
 - **Smaller points.** `Init` bounds the fee clock's start by its validity
   range but not that range's width, so the operator can start the clock in
   the past. The withdraw purpose passes under any state redeemer, not only
@@ -214,7 +224,12 @@ We would make the following changes before the vault holds real funds.
    order datum.
 8. A red-team oracle that matches the failing rule, with one change per
    attack.
-9. A language-model agent behind the same on-chain guardrails, implementing
+9. A funding phase. A new vault takes deposits and withdrawals but refuses
+   every trade until it holds a target amount (`min_trading_lovelace`) by a
+   deadline; if the target is not met, the vault never trades and every
+   depositor withdraws in full. It is one more guardrail in the vault script,
+   checked on Open and Arbitrage like the others.
+10. A language-model agent behind the same on-chain guardrails, implementing
    the `Strategy` interface made asynchronous, so that a wrong decision by
    the model is bounded exactly as a wrong decision by the rule-based agent
    is today.

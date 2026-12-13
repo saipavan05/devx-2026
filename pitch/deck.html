@@ -10,24 +10,24 @@
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("assets/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("assets/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
 
-/* Colours follow the frontend: blue is the vault script and its limits,
-   amber is the agent, green is value gained, red is refused. */
+/* One dark system for every slide, from the site's hero (frontend/src/r8.css .hero, .page-hero)
+   and the Your position panel (frontend/src/r15.css .ph-summary).
+   Blue is the vault script and its limits, amber the agent, green value gained, red refused. */
 :root {
-  --ink: #16202b;
-  --ink-2: #4b5967;
-  --ink-3: #66727f;
-  --paper: #f4f6f9;
-  --white: #ffffff;
-  --mist: #eef1f5;
-  --line: #e0e5eb;
-  --line-2: #c9d1da;
-  --blue: #2340d8;
-  --blue-ink: #1a31aa;
-  --amber: #e59a1a;
-  --amber-ink: #8f5200;
-  --green: #0b7a4b;
-  --red: #b8382a;
-  --elev: 0 1px 2px rgb(22 32 43 / 0.06), 0 18px 40px -20px rgb(22 32 43 / 0.22);
+  --text-1: #f3f6ff;
+  --text-2: rgb(222 230 255 / 0.84);
+  --text-3: rgb(205 216 248 / 0.72);
+  --line: rgb(160 190 255 / 0.16);
+  --line-2: rgb(160 190 255 / 0.3);
+  --script: #6f9bff;
+  --script-ink: #a9c1ff;
+  --cyan: #8fe3ff;
+  --agent: #ffc46b;
+  --gain: #5fdba4;
+  --breach: #ff8a7a;
+  --glass: linear-gradient(180deg, rgb(22 36 82 / 0.62), rgb(12 20 50 / 0.62));
+  --hair: linear-gradient(135deg, rgb(120 165 255 / 0.6), rgb(255 255 255 / 0.1) 38%, rgb(255 255 255 / 0.05) 70%, rgb(0 200 255 / 0.5));
+  --lift: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 30px 80px -40px rgb(0 0 0 / 0.8);
   --sans: "Barlow", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
@@ -36,9 +36,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  background: #d9dee5;
+  background: #03060f;
   font: 400 20px/1.45 var(--sans);
-  color: var(--ink);
+  color: var(--text-1);
   -webkit-font-smoothing: antialiased;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -48,160 +48,208 @@ body {
   width: 1280px;
   height: 720px;
   margin: 24px auto;
-  padding: 64px 80px 56px;
-  background: var(--paper);
+  padding: 56px 80px 64px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(40% 56% at 84% 22%, rgb(47 84 255 / 0.24), transparent 70%),
+    radial-gradient(28% 40% at 88% 26%, rgb(0 190 255 / 0.1), transparent 70%),
+    radial-gradient(36% 50% at 8% 6%, rgb(90 70 255 / 0.12), transparent 70%),
+    linear-gradient(180deg, #070b1a, #0b1430 70%, #0c1636);
+}
+/* The title slide carries the hero's full glow. */
+.slide.hero {
+  background:
+    radial-gradient(42% 60% at 72% 46%, rgb(47 84 255 / 0.34), transparent 70%),
+    radial-gradient(30% 44% at 76% 50%, rgb(0 190 255 / 0.16), transparent 70%),
+    radial-gradient(36% 50% at 12% 14%, rgb(90 70 255 / 0.14), transparent 70%),
+    linear-gradient(180deg, #070b1a, #0b1430 70%, #0c1636);
 }
 @media print {
   body { background: none; }
   .slide { margin: 0; break-after: page; }
 }
 h1, h2, h3, p, ul, ol { margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: 14px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan); display: flex; align-items: center; gap: 10px; }
+.eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--script); box-shadow: 0 0 10px var(--script); }
 h2 {
+  margin-top: 14px;
   font-weight: 600;
-  font-size: 38px;
+  font-size: 36px;
   line-height: 1.15;
   letter-spacing: -0.005em;
-  max-width: 1020px;
+  color: #fff;
+  max-width: 1080px;
   text-wrap: balance;
 }
-.lead { margin-top: 14px; font-size: 21px; color: var(--ink-2); max-width: 900px; }
-.body { flex: 1; display: flex; gap: 48px; margin-top: 36px; min-height: 0; }
+.body { flex: 1; display: flex; gap: 48px; margin-top: 30px; min-height: 0; }
 .foot {
-  position: absolute; left: 80px; right: 80px; bottom: 24px;
-  display: flex; justify-content: space-between;
-  font-size: 13px; color: var(--ink-3);
+  position: absolute; left: 80px; right: 80px; bottom: 26px;
+  display: flex; justify-content: space-between; gap: 32px;
+  font-size: 15px; color: var(--text-3);
 }
-a { color: var(--blue-ink); text-decoration: none; }
-.hash { font-family: var(--mono); font-size: 0.82em; color: var(--blue-ink); border-bottom: 1px solid rgb(35 64 216 / 0.3); }
-.mono { font-family: var(--mono); font-size: 0.86em; }
-.v { color: var(--blue); font-weight: 500; white-space: nowrap; }
-.gain { color: var(--green); font-weight: 500; }
-.agent { color: var(--amber-ink); }
-.muted { color: var(--ink-2); }
-.small { font-size: 16px; line-height: 1.5; }
-.panel { background: var(--white); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--elev); }
-.note { font-size: 17px; line-height: 1.5; color: var(--ink-2); border-left: 3px solid var(--line-2); padding: 2px 0 2px 16px; }
-.points { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 18px; }
-.points li { padding-left: 22px; position: relative; }
-.points li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+a { color: var(--script-ink); text-decoration: none; }
+.hash { font-family: var(--mono); font-size: 0.86em; color: var(--script-ink); border-bottom: 1px solid rgb(169 193 255 / 0.35); white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: 0.9em; }
+.v { font-family: var(--mono); font-size: 0.9em; color: var(--script-ink); font-weight: 500; white-space: nowrap; }
+.gain { color: var(--gain); }
+.muted { color: var(--text-2); }
+.glass { background: var(--glass) padding-box, var(--hair) border-box; border: 1px solid transparent; border-radius: 16px; box-shadow: var(--lift); }
+.note { font-size: 18px; line-height: 1.5; color: var(--text-2); border-left: 2px solid var(--line-2); padding: 2px 0 2px 16px; }
+.ink { background: linear-gradient(100deg, #9fbcff 0%, #6fd8ff 55%, #b5c8ff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fig { font-family: var(--mono); font-weight: 500; color: var(--gain); line-height: 1.1; letter-spacing: -0.01em; }
+.fig small { font-size: 0.62em; font-weight: 400; }
+.tcard p.fig, .win .col p.fig { color: var(--gain); }
+.shot { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--lift); }
+.shot img { display: block; width: 100%; height: auto; }
+
+/* Short slides: the content block sits centred between the title and the footer. */
+.slide.balanced > .body { margin-top: auto; }
+.slide.balanced > .note { margin-bottom: auto; }
+.balanced { padding-bottom: 90px; }
 
 /* 1. Title */
-.title { justify-content: center; padding-left: 112px; }
-.title .rule { width: 72px; height: 4px; background: var(--blue); border-radius: 2px; margin-bottom: 28px; }
-.title h1 { font-size: 76px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; }
-.title .sub { margin-top: 26px; font-size: 28px; line-height: 1.35; color: var(--ink-2); max-width: 820px; }
-.title .meta { margin-top: 56px; font-size: 18px; color: var(--ink-3); line-height: 1.6; }
+.title { flex-direction: row; align-items: center; gap: 56px; padding: 56px 72px 56px 96px; }
+.title .copy { flex: 1; }
+.title h1 { font-size: 64px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; margin-top: 22px; color: #fff; }
+.title .sub { margin-top: 26px; font-size: 30px; font-weight: 600; line-height: 1.24; max-width: 600px; }
+.title .meta { margin-top: 44px; font-size: 18px; color: var(--text-3); line-height: 1.6; }
+.title .shot { width: 430px; flex: none; border-color: rgb(160 190 255 / 0.22); box-shadow: 0 30px 80px -30px rgb(47 84 255 / 0.6); }
 
 /* 2. Problem */
-.problem .body { align-items: flex-start; }
-.problem .text { flex: 1.25; font-size: 24px; line-height: 1.45; display: flex; flex-direction: column; gap: 22px; }
-.problem .side { flex: 1; padding: 28px 32px; }
-.problem .side h3 { font-size: 18px; font-weight: 500; color: var(--ink-2); margin-bottom: 18px; }
-.trust-row { display: flex; align-items: center; gap: 14px; font-size: 19px; padding: 12px 0; border-top: 1px solid var(--line); }
+.problem .body { align-items: center; padding-bottom: 40px; }
+.problem .text { flex: 1.25; display: flex; flex-direction: column; gap: 26px; }
+.problem .text p { font-size: 24px; line-height: 1.45; }
+.problem .answer { padding-left: 20px; border-left: 2px solid var(--script); }
+.problem .side { flex: 1; padding: 26px 32px; }
+.problem .side h3 { font-size: 19px; font-weight: 500; color: var(--text-2); margin-bottom: 12px; }
+.trust-row { display: flex; align-items: center; gap: 14px; font-size: 20px; padding: 12px 0; border-top: 1px solid var(--line); }
 .trust-row:first-of-type { border-top: 0; }
-.trust-row .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); flex: none; }
+.trust-row .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--agent); box-shadow: 0 0 8px rgb(255 196 107 / 0.6); flex: none; }
 
-/* 3. Idea */
-.idea .text { flex: 1.3; font-size: 23px; display: flex; flex-direction: column; gap: 20px; }
-.idea .side { flex: 1; padding: 28px 30px; align-self: flex-start; }
-.idea .side p + p { margin-top: 14px; }
-.can, .cannot { font-size: 19px; }
-.cannot { margin-top: 6px; }
+/* 3. How it works */
+.how .body { gap: 52px; margin-top: 24px; align-items: flex-start; }
+.how ol { list-style: none; padding: 0; counter-reset: s; flex: 1; }
+.how li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 14px; font-size: 21px; line-height: 1.42; padding: 16px 0; border-top: 1px solid var(--line); }
+.how li:first-child { border-top: 0; padding-top: 4px; }
+.how li::before { content: counter(s); font-family: var(--mono); font-size: 15px; color: var(--script-ink); border: 1px solid rgb(111 155 255 / 0.5); border-radius: 50%; width: 30px; height: 30px; display: grid; place-items: center; margin-top: 1px; }
+.who { display: block; font-size: 14px; font-family: var(--mono); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 2px; }
+.who.dep { color: var(--cyan); } .who.agt { color: var(--agent); } .who.scr { color: var(--script-ink); } .who.set { color: var(--gain); }
+.how .shot { width: 430px; flex: none; }
 
-/* 4. Diagram */
-.diagram .body { margin-top: 12px; justify-content: center; }
-.diagram svg { width: 1120px; height: 520px; }
-.diagram svg text { font-family: var(--sans); }
+/* 4. First run */
+.first .body { flex: none; gap: 32px; margin-top: 34px; }
+.tcard { flex: 1; padding: 26px 30px; display: flex; flex-direction: column; gap: 14px; }
+.tcard h3 { font-size: 21px; font-weight: 600; }
+.tcard .fig { font-size: 34px; }
+.tcard p { font-size: 19px; line-height: 1.45; color: var(--text-2); }
+.tcard .links { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); font-size: 17px; color: var(--text-3); display: flex; gap: 20px; flex-wrap: wrap; }
+.first .note { margin-top: 34px; }
 
-/* 5, 6. Features */
-.feature .text { flex: 1; display: flex; flex-direction: column; gap: 18px; font-size: 20px; }
-.feature .card { flex: 1.12; padding: 26px 30px; align-self: flex-start; }
+/* 5. Live run */
+.live .body { gap: 36px; margin-top: 24px; }
+.live .text { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.live .text p { font-size: 19px; line-height: 1.45; }
+.live .text .note { font-size: 18px; }
+.live .card { flex: 1.02; padding: 20px 26px 18px; align-self: flex-start; }
 table { border-collapse: collapse; width: 100%; }
-td, th { text-align: left; vertical-align: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-weight: 400; }
+td, th { text-align: left; vertical-align: baseline; padding: 7px 0; border-top: 1px solid var(--line); font-weight: 400; }
 tr:first-child td, tr:first-child th { border-top: 0; }
-th { font-size: 15px; color: var(--ink-3); padding-top: 0; }
+th { font-size: 15px; color: var(--text-3); padding-top: 0; }
+td { font-size: 18px; color: var(--text-2); }
 td.num, th.num { text-align: right; white-space: nowrap; }
-td.num { font-family: var(--mono); font-size: 17px; }
-.card td { font-size: 18px; }
-.tight td, .tight th { padding: 6px 0; }
-.tight th { padding-top: 0; }
-.card .res { margin-top: 16px; padding-top: 14px; border-top: 2px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+td.num { font-family: var(--mono); font-size: 17px; color: var(--text-1); }
 .steps { list-style: none; padding: 0; counter-reset: s; }
-.steps .hash { justify-self: end; }
-.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr auto; align-items: start; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 18px; line-height: 1.4; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr auto; align-items: baseline; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 18px; line-height: 1.4; }
 .steps li:first-child { border-top: 0; padding-top: 0; }
-.steps li::before { content: counter(s); font-family: var(--mono); font-size: 14px; color: var(--blue); border: 1px solid rgb(35 64 216 / 0.35); border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; margin-top: 1px; }
-.steps .t { color: var(--ink-3); font-size: 15px; font-family: var(--mono); }
+.steps li::before { content: counter(s); font-family: var(--mono); font-size: 13px; color: var(--script-ink); border: 1px solid rgb(111 155 255 / 0.45); border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; align-self: start; margin-top: 1px; }
+.res { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line-2); font-family: var(--mono); font-size: 18px; font-weight: 500; text-align: right; }
 
-/* 7. Guardrails */
+/* 6. Guardrails */
+.guard .caveat { margin-top: 14px; max-width: 1040px; border-left-color: var(--agent); }
+.guard .body { margin-top: 26px; }
 .rails { display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px; align-content: start; width: 100%; }
-.rails p { font-size: 19px; line-height: 1.45; padding: 14px 0; border-top: 1px solid var(--line); }
+.rails p { font-size: 19px; line-height: 1.42; padding: 12px 0; border-top: 1px solid var(--line); }
 .rails p:nth-child(-n+2) { border-top: 0; padding-top: 0; }
-.rails-foot { margin-top: 14px; }
 
-/* 8. Red team */
-.rt .score { flex: 0.8; display: flex; flex-direction: column; gap: 26px; }
-.rt .big { font-size: 58px; font-weight: 600; line-height: 1; color: var(--ink); }
-.rt .big span { color: var(--red); }
-.rt .score p.cap { font-size: 18px; color: var(--ink-2); margin-top: 8px; max-width: 360px; }
-.rt .list { flex: 1.3; padding: 22px 28px; align-self: flex-start; }
+/* 7. Red team */
+.rt .score { flex: 0.8; display: flex; flex-direction: column; gap: 24px; }
+.rt .big { font-family: var(--mono); font-size: 52px; font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.rt .big span { color: var(--breach); }
+.rt .cap { font-size: 18px; color: var(--text-2); margin-top: 10px; max-width: 360px; }
+.rt .list { flex: 1.3; padding: 20px 28px; align-self: flex-start; }
 .rt .list ul { list-style: none; padding: 0; }
-.rt .list li { display: flex; justify-content: space-between; gap: 16px; font-size: 17.5px; padding: 8px 0; border-top: 1px solid var(--line); }
+.rt .list li { display: flex; justify-content: space-between; gap: 16px; font-size: 18px; padding: 7px 0; border-top: 1px solid var(--line); }
 .rt .list li:first-child { border-top: 0; padding-top: 0; }
-.refused { color: var(--red); font-size: 15.5px; font-weight: 500; white-space: nowrap; padding-top: 2px; }
+.refused { color: var(--breach); font-family: var(--mono); font-size: 15px; white-space: nowrap; padding-top: 2px; }
 
-/* 9. Screens */
-.screens .body { gap: 32px; margin-top: 28px; }
-.screens .body { align-items: flex-start; }
-.screens figure { margin: 0; flex: 1; display: flex; flex-direction: column; gap: 14px; }
-.screens figure.wide { flex: 1.3; }
-.shot { border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--elev); background: var(--paper); }
-.shot img { width: 100%; height: auto; display: block; }
-figcaption { font-size: 16.5px; line-height: 1.45; color: var(--ink-2); }
+/* 8. Both sides */
+.win .body { flex: none; gap: 36px; margin-top: 30px; }
+.win .col { flex: 1; padding: 26px 30px; display: flex; flex-direction: column; gap: 14px; }
+.win .col h3 { font-size: 21px; font-weight: 600; }
+.win .col p { font-size: 19px; line-height: 1.45; color: var(--text-2); }
+.win .col .fig { font-size: 32px; margin-top: 4px; }
+.win .col .cap { font-size: 18px; }
+.win .note { margin-top: 32px; }
 
-/* 10. Limits */
-.limits .col { flex: 1; }
-.limits h3 { font-size: 22px; font-weight: 600; margin-bottom: 16px; }
+/* 9. Depositor */
+.dep .body { gap: 40px; margin-top: 26px; align-items: center; padding-bottom: 40px; }
+.dep .text { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.dep .text p { font-size: 19px; line-height: 1.45; }
+.dep figure { margin: 0; flex: 1.05; display: flex; flex-direction: column; gap: 12px; }
+figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
+
+/* 10. Status */
+.limits .body { flex: none; gap: 40px; margin-top: 30px; }
+.limits .col { flex: 1; padding: 24px 30px; }
+.limits h3 { font-size: 21px; font-weight: 600; margin-bottom: 12px; }
+.limits h3.today { color: var(--agent); }
+.limits h3.next { color: var(--script-ink); }
 .limits ul { padding: 0; list-style: none; }
-.limits li { font-size: 20px; line-height: 1.42; padding: 11px 0; border-top: 1px solid var(--line); }
+.limits li { font-size: 19px; line-height: 1.42; padding: 12px 0; border-top: 1px solid var(--line); }
 .limits li:first-child { border-top: 0; padding-top: 0; }
+.limits .note { margin-top: 30px; }
 
 /* 11. Run */
-.run .code { flex: 1.25; margin: 0; padding: 28px 32px; font-family: var(--mono); font-size: 18px; line-height: 2; align-self: flex-start; white-space: pre; }
-.run .code .c { color: var(--ink-3); }
-.run .code .k { color: var(--blue-ink); }
+.run .body { align-items: center; padding-bottom: 40px; }
+.run .left { flex: 1.2; display: flex; flex-direction: column; gap: 22px; }
+.run .code { margin: 0; padding: 24px 30px; font-family: var(--mono); font-size: 18px; line-height: 1.95; white-space: pre; }
+.run .code .c { color: var(--text-3); }
+.run .code .k { color: var(--script-ink); }
 .run .text { flex: 1; display: flex; flex-direction: column; gap: 22px; font-size: 20px; }
-.addr { font-family: var(--mono); font-size: 14.5px; word-break: break-all; color: var(--ink); }
+.label { font-size: 16px; color: var(--text-3); }
+.addr { font-family: var(--mono); font-size: 16px; word-break: break-all; color: var(--text-1); }
 
 /* 12. Credits */
 .credits .col { flex: 1; }
-.credits p { font-size: 19px; line-height: 1.45; padding: 13px 0; border-top: 1px solid var(--line); }
+.credits p { font-size: 19px; line-height: 1.45; padding: 12px 0; border-top: 1px solid var(--line); color: var(--text-2); }
 .credits p:first-child { border-top: 0; padding-top: 0; }
 </style>
 </head>
 <body>
 
 <!-- 1 -->
-<section class="slide title">
-  <div class="rule"></div>
-  <h1>Handoff Protocol</h1>
-  <p class="sub">A trading agent trades a shared pool on Cardano, and the vault script decides what it may do.</p>
-  <p class="meta">Cardano DevX Hackathon, December 2026<br>Deployed on Cardano preprod, with the trades and attacks run on 11 December 2026</p>
+<section class="slide hero title">
+  <div class="copy">
+    <span class="eyebrow">Vault on Cardano preprod</span>
+    <h1>Handoff Protocol</h1>
+    <p class="sub">A trading agent trades your deposit in the vault. <span class="ink">The Cardano script keeps it within guardrails.</span></p>
+    <p class="meta">Cardano DevX Hackathon, December 2026<br>Deployed on Cardano preprod, with trades run on 11 and 13 December 2026</p>
+  </div>
+  <figure class="shot"><img src="assets/screens/ring.png" alt="The vault ring on the site, with the agent, the depositors and the three venues around the vault script"></figure>
 </section>
 
 <!-- 2 -->
 <section class="slide problem">
+  <span class="eyebrow">The problem</span>
   <h2>To trade a pool, an automated trader needs a key to the money</h2>
   <div class="body">
     <div class="text">
       <p>An automated trader, whether a bot or an AI model, needs access to a pool of funds to be useful.</p>
-      <p>Giving it a key to the funds means trusting the code, the model and the key holder together.</p>
-      <p class="muted">To our knowledge, pooled trading today asks depositors to trust the manager or the bot to keep to its limits.</p>
+      <p class="answer">Handoff Protocol moves the limits into the vault's script, which checks every transaction that spends from the vault. <span class="ink">A trade that breaks a limit is refused on chain, whatever the code or the model decided.</span></p>
     </div>
-    <div class="side panel">
+    <div class="side glass">
       <h3>With a key, depositors trust</h3>
       <div class="trust-row"><span class="dot"></span>the code that decides the trades</div>
       <div class="trust-row"><span class="dot"></span>the model, if a model decides</div>
@@ -212,260 +260,220 @@ figcaption { font-size: 16.5px; line-height: 1.45; color: var(--ink-2); }
 </section>
 
 <!-- 3 -->
-<section class="slide idea">
-  <h2>The script holds the limits, not the agent</h2>
+<section class="slide how">
+  <span class="eyebrow">How it works</span>
+  <h2>Every trade passes through the vault script</h2>
   <div class="body">
-    <div class="text">
-      <p>The pool sits at a script address. The agent signs trades, and the script checks every trade against rules stored in a governed Settings record.</p>
-      <p>An agent that is wrong, or whose key is stolen, can still trade badly within its limits.</p>
-      <p>It cannot pay itself or send value to an unapproved place, and once its losses in a period pass the loss budget, trading halts until the period ends.</p>
-    </div>
-    <div class="side panel">
-      <p class="agent" style="font-weight:500;font-size:19px">The agent today</p>
-      <p class="small">The agent in this repository is rule-based. Its decision step is a single interface, so a language model could take its place behind the same on-chain limits once that call is made asynchronous.</p>
-      <p class="small muted">A wrong decision by a model would then be bounded in the same way as a wrong decision by the rule-based agent is today.</p>
-    </div>
+    <ol>
+      <li><span><span class="who dep">Depositor</span>You deposit ADA and tUSD, and receive shares of the pool.</span></li>
+      <li><span><span class="who agt">Agent</span>The agent proposes a trade at Minswap V2, SundaeSwap or the order book.</span></li>
+      <li><span><span class="who scr">Vault script</span>The script checks the trade against the limits in Settings and refuses any transaction that breaks one.</span></li>
+      <li><span><span class="who set">Settle</span>The trade settles, and any gain stays in the vault and raises the value of every share.</span></li>
+    </ol>
+    <figure class="shot"><img src="assets/screens/ring.png" alt="The vault ring on the site"></figure>
   </div>
-  <div class="foot"><span>Handoff Protocol</span><span>3</span></div>
+  <div class="foot"><span>Prices are read from the venues' own pools. There is no outside price oracle.</span><span>3</span></div>
 </section>
 
 <!-- 4 -->
-<section class="slide diagram">
-  <h2>Every trade passes through the vault script</h2>
+<section class="slide first balanced">
+  <span class="eyebrow">First run</span>
+  <h2>The first run on preprod, on 11 December</h2>
   <div class="body">
-    <svg viewBox="0 0 1120 520" role="img" aria-label="Depositors, the agent and three venues around the vault script">
-      <defs>
-        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4b5967"/></marker>
-        <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2340d8"/></marker>
-        <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e59a1a"/></marker>
-      </defs>
-
-      <!-- Agent -->
-      <rect x="420" y="4" width="280" height="76" rx="12" fill="#fff" stroke="#e59a1a" stroke-width="2"/>
-      <text x="560" y="36" text-anchor="middle" font-size="21" font-weight="600" fill="#8f5200">Agent</text>
-      <text x="560" y="62" text-anchor="middle" font-size="15.5" fill="#4b5967">rule-based today, built to take a model</text>
-      <line x1="560" y1="82" x2="560" y2="126" stroke="#e59a1a" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#aha)"/>
-      <text x="574" y="110" font-size="15.5" fill="#8f5200">signs a trade</text>
-
-      <!-- Vault -->
-      <rect x="400" y="130" width="320" height="240" rx="16" fill="#fff" stroke="#2340d8" stroke-width="3.5"/>
-      <text x="560" y="176" text-anchor="middle" font-size="23" font-weight="600" fill="#1a31aa">Vault script</text>
-      <text x="560" y="214" text-anchor="middle" font-size="17" fill="#16202b">holds the pool of ADA and tUSD</text>
-      <text x="560" y="254" text-anchor="middle" font-size="17" fill="#16202b">checks every trade against</text>
-      <text x="560" y="278" text-anchor="middle" font-size="17" fill="#16202b">the limits in Settings</text>
-      <text x="560" y="330" text-anchor="middle" font-size="15" fill="#4b5967">refuses any transaction</text>
-      <text x="560" y="350" text-anchor="middle" font-size="15" fill="#4b5967">that breaks a limit</text>
-
-      <!-- Settings -->
-      <line x1="560" y1="372" x2="560" y2="418" stroke="#2340d8" stroke-width="2" marker-start="url(#ahb)"/>
-      <text x="574" y="402" font-size="15.5" fill="#1a31aa">read by the script</text>
-      <rect x="380" y="420" width="360" height="84" rx="12" fill="#eef1f5" stroke="#c9d1da" stroke-width="1.5"/>
-      <text x="560" y="452" text-anchor="middle" font-size="19" font-weight="600" fill="#16202b">Settings</text>
-      <text x="560" y="480" text-anchor="middle" font-size="15.5" fill="#4b5967">the operator changes it by Propose, then Apply</text>
-
-      <!-- Depositors -->
-      <rect x="10" y="206" width="210" height="92" rx="12" fill="#fff" stroke="#c9d1da" stroke-width="1.5"/>
-      <text x="115" y="244" text-anchor="middle" font-size="21" font-weight="600" fill="#16202b">Depositors</text>
-      <text x="115" y="272" text-anchor="middle" font-size="15.5" fill="#4b5967">hold shares in the pool</text>
-      <line x1="224" y1="234" x2="396" y2="234" stroke="#4b5967" stroke-width="2" marker-end="url(#ah)"/>
-      <text x="310" y="222" text-anchor="middle" font-size="15" fill="#4b5967">deposit ADA and tUSD</text>
-      <line x1="396" y1="272" x2="224" y2="272" stroke="#4b5967" stroke-width="2" marker-end="url(#ah)"/>
-      <text x="310" y="298" text-anchor="middle" font-size="15" fill="#4b5967">withdraw in kind</text>
-
-      <!-- Venues -->
-      <rect x="850" y="112" width="260" height="84" rx="12" fill="#fff" stroke="#c9d1da" stroke-width="1.5"/>
-      <text x="980" y="148" text-anchor="middle" font-size="20" font-weight="600" fill="#16202b">Order book</text>
-      <text x="980" y="174" text-anchor="middle" font-size="15" fill="#4b5967">orders from outside traders</text>
-      <rect x="850" y="222" width="260" height="84" rx="12" fill="#fff" stroke="#c9d1da" stroke-width="1.5"/>
-      <text x="980" y="258" text-anchor="middle" font-size="20" font-weight="600" fill="#16202b">Minswap V2</text>
-      <text x="980" y="284" text-anchor="middle" font-size="15" fill="#4b5967">limit order, filled by a batcher</text>
-      <rect x="850" y="332" width="260" height="84" rx="12" fill="#fff" stroke="#c9d1da" stroke-width="1.5"/>
-      <text x="980" y="368" text-anchor="middle" font-size="20" font-weight="600" fill="#16202b">SundaeSwap</text>
-      <text x="980" y="394" text-anchor="middle" font-size="15" fill="#4b5967">limit order, filled by a batcher</text>
-
-      <line x1="724" y1="160" x2="846" y2="160" stroke="#2340d8" stroke-width="2" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
-      <text x="785" y="148" text-anchor="middle" font-size="15.5" fill="#1a31aa">Feature 1</text>
-      <line x1="724" y1="264" x2="846" y2="264" stroke="#2340d8" stroke-width="2" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
-      <line x1="724" y1="350" x2="846" y2="374" stroke="#2340d8" stroke-width="2" marker-start="url(#ahb)" marker-end="url(#ahb)"/>
-      <text x="785" y="314" text-anchor="middle" font-size="15.5" fill="#1a31aa">Feature 2</text>
-    </svg>
+    <div class="tcard glass">
+      <h3>Paired orders at SundaeSwap and Minswap V2</h3>
+      <p class="fig">+7.86 ADA <small>and +0.50 tUSD</small></p>
+      <p>The agent placed one limit order at each DEX, and the script checked that the vault loses nothing if both fill at their limits. Both filled within about a minute, and the vault booked no loss.</p>
+      <div class="links"><span>Open <a class="hash" href="https://preprod.cardanoscan.io/transaction/43fbfde700fc1469679d20b4ff888baf63fe30ba2447e9f8d7f4d784a5a462f1">43fbfde7…</a></span><span>Settle <a class="hash" href="https://preprod.cardanoscan.io/transaction/000ce748eaa5f21b194b0e875a4176394fa934fd9063f36698bc690327f5af92">000ce748…</a></span></div>
+    </div>
+    <div class="tcard glass">
+      <h3>Order-book arbitrage in one transaction</h3>
+      <p class="fig">+9.60 ADA</p>
+      <p>Two orders on the order book crossed. The vault sold 38.4 ADA to the bid and bought 48 ADA from the ask, for 19.2 tUSD each way, and kept the difference.</p>
+      <div class="links"><span>Arbitrage <a class="hash" href="https://preprod.cardanoscan.io/transaction/142ca99b0d7943d76796344cd7b4c76a89e838973dc8137ec06f2aa62824c951">142ca99b…</a></span></div>
+    </div>
   </div>
-  <div class="foot"><span>Prices are read from the venues' own pool UTxOs. There is no outside price oracle.</span><span>4</span></div>
+  <p class="note">We minted tUSD and created both pools, and SundaeSwap's price is fixed at 0.53 tUSD per ADA. The crossing orders were posted by our own market simulator.</p>
+  <div class="foot"><span>Run on preprod on 11 December 2026. Figures from docs/preprod.md</span><span>4</span></div>
 </section>
 
 <!-- 5 -->
-<section class="slide feature">
-  <h2>One order-book arbitrage added 9.6&nbsp;ADA to the vault in a single transaction</h2>
+<section class="slide live">
+  <span class="eyebrow">Live run</span>
+  <h2>On 13 December the agent ran live, at the real SundaeSwap and Minswap V2 order contracts</h2>
   <div class="body">
     <div class="text">
-      <p>Outside traders post orders on the order book. When two orders cross, the agent takes both in one transaction.</p>
-      <p>The vault checks only the result. The pool must end with no less of either asset, and with at least the minimum profit in one of them.</p>
-      <p class="note">The two crossing orders were posted by our own market simulator, from a second test wallet. The agent's own wallet paid the transaction fee.</p>
+      <p>The agent bought tUSD at SundaeSwap and sold it at Minswap, with 190.58 ADA in. The order limits guaranteed the vault a gain of at least 11.03 ADA if both orders filled.</p>
+      <p>Both batchers filled within about a minute, and the vault gained 12.06 ADA and 0.50 tUSD. Earlier in the run, an arbitrage on two crossing orders from our simulator, <a class="hash" href="https://preprod.cardanoscan.io/transaction/3bda5f2a21a45c219abb645dc47adf252f43e21aff5d823c00da8d18fbf660b5">3bda5f2a…</a>, added 9.60 ADA.</p>
+      <p class="note">We made this price gap. Our simulator wallet sold 300 ADA into our own Minswap pool, and later 320 ADA more. After the first sale the agent took the arbitrage, but until the second sale it declined a paired DEX trade, because the gap was too small to cover the batcher fees and the price impact.</p>
     </div>
-    <div class="card panel">
-      <table>
-        <tr><th>In one transaction, the vault</th><th class="num">gives</th><th class="num">gets</th></tr>
-        <tr><td>sells to a bid</td><td class="num">38.4 ADA</td><td class="num">19.2 tUSD</td></tr>
-        <tr><td>buys from an ask</td><td class="num">19.2 tUSD</td><td class="num">48 ADA</td></tr>
-      </table>
-      <table style="margin-top:18px">
+    <div class="card glass">
+      <ol class="steps">
+        <li><span>The agent opens two orders, 190.58 ADA in.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/6fa62356fa77d0c6a7e6c85ad2c4fe8a6a13428ce1b508fafe92045b4cdd7aa8">6fa62356…</a></li>
+        <li><span>The SundaeSwap batcher fills its order.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/aaf2afdbd73bddecc04c9b337ebdb061a1b7916d6e0b171196d9a93993772efd">aaf2afdb…</a></li>
+        <li><span>The Minswap batcher fills its order.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/86007aa189b7cbbeb070933682bf61e9afdafe3517969c7339541e954a49cc4c">86007aa1…</a></li>
+        <li><span>The agent settles the trade into the vault.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/cce25c92ff1e4cccb1f4461fd7f419ff00eae8501b8440b0b704a69c18e49f19">cce25c92…</a></li>
+      </ol>
+      <table style="margin-top:10px">
         <tr><th>Vault</th><th class="num">ADA</th><th class="num">tUSD</th></tr>
-        <tr><td>before</td><td class="num">1,009.858121</td><td class="num">480.939997</td></tr>
-        <tr><td>after</td><td class="num">1,019.458121</td><td class="num">480.939997</td></tr>
+        <tr><td>before Open</td><td class="num">19,878.085215</td><td class="num">9,373.165044</td></tr>
+        <tr><td>after the settle</td><td class="num">19,890.140887</td><td class="num">9,373.667557</td></tr>
       </table>
-      <div class="res"><span class="gain">+9.600000 ADA, tUSD unchanged</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/142ca99b0d7943d76796344cd7b4c76a89e838973dc8137ec06f2aa62824c951">142ca99b…</a></div>
+      <p class="res gain">+12.055672 ADA, +0.502513 tUSD</p>
     </div>
   </div>
-  <div class="foot"><span>Run on preprod on 11 December 2026</span><span>5</span></div>
+  <div class="foot"><span>Run on preprod on 13 December 2026, against the team's own pools. Transactions in docs/preprod.md</span><span>5</span></div>
 </section>
 
 <!-- 6 -->
-<section class="slide feature">
-  <h2>Paired orders at Minswap V2 and SundaeSwap added 7.86 ADA and 0.50 tUSD</h2>
-  <div class="body">
-    <div class="text">
-      <p>These DEXes execute through batchers, so a trade there is not atomic. The agent places one limit order at each, and at Open the script checks that the vault loses nothing if both fill at their limits.</p>
-      <p>Both orders filled within about a minute of Open, and the books closed with a loss of 0.</p>
-      <p class="note">We minted tUSD and created both pools. SundaeSwap's price is fixed at 0.53 tUSD per ADA, against about 0.48 at Minswap, and that gap is what the agent traded. It is not a market finding.</p>
-    </div>
-    <div class="card panel">
-      <ol class="steps">
-        <li><span>Open two orders. At their limits the pair gains at least 6.849529 ADA.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/43fbfde700fc1469679d20b4ff888baf63fe30ba2447e9f8d7f4d784a5a462f1">43fbfde7…</a></li>
-        <li><span>SundaeSwap fills. 2 ADA and 100.502508 tUSD come back.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/f3bcfbd21e2ef30d91d001e6d24de6ddede9405a55a2f5cd627bd47fac849c16">f3bcfbd2…</a></li>
-        <li><span>Minswap fills. 203.718396 ADA come back.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/1d00e13ed8461a1f065501f39346767768a7d856129a64e545018d382f9832de">1d00e13e…</a></li>
-        <li><span>Merge closes the books with a loss of 0.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/000ce748eaa5f21b194b0e875a4176394fa934fd9063f36698bc690327f5af92">000ce748…</a></li>
-      </ol>
-      <table class="tight" style="margin-top:14px">
-        <tr><th>Vault</th><th class="num">ADA</th><th class="num">tUSD</th></tr>
-        <tr><td>before</td><td class="num">1,002.000000</td><td class="num">480.437484</td></tr>
-        <tr><td>after</td><td class="num">1,009.858121</td><td class="num">480.939997</td></tr>
-      </table>
-      <div class="res"><span class="gain">+7.858121 ADA, +0.502513 tUSD</span><span class="small muted">shares unchanged</span></div>
-    </div>
-  </div>
-  <div class="foot"><span>Run on preprod on 11 December 2026</span><span>6</span></div>
-</section>
-
-<!-- 7 -->
 <section class="slide guard">
-  <h2>The limits live in the script, and these are their values on preprod</h2>
-  <div class="body" style="flex-direction:column;gap:0">
+  <span class="eyebrow">Guardrails</span>
+  <h2>What the vault script refuses, whatever the agent decides</h2>
+  <p class="note caveat">The operator changes these values only by Propose, then Apply. On this preprod demo one test key is both agent and operator and the apply delay is 0, so that key could change them at once.</p>
+  <div class="body">
     <div class="rails">
-      <p>Trading stops once a day's losses pass <span class="v">10 ADA</span>, about 1 % of the vault's ADA, and stays stopped until that one-day period ends.</p>
+      <p>Trading stops once a day's losses pass <span class="v">10 ADA</span>, and stays stopped until that one-day period ends.</p>
       <p>At most <span class="v">200 ADA</span> and <span class="v">100 tUSD</span> can be out in orders at once, in at most <span class="v">2</span> orders.</p>
-      <p>Each order's limit lies within <span class="v">3 %</span> of what its venue's pool would pay for that size.</p>
+      <p>Each order's limit lies within <span class="v">3%</span> of what its venue's pool would pay for that size.</p>
       <p>If both orders of a pair fill at their limits, the vault loses nothing and gains at least <span class="v">1 ADA</span> or <span class="v">0.5 tUSD</span>.</p>
       <p>An arbitrage must end with no less of either asset, and the profit stays in the pool.</p>
       <p>Every order pays back only to the vault. A pair's window ends within <span class="v">30 minutes</span> of Open, and then anyone may cancel its orders.</p>
       <p>Only the agent's key can trade, orders go only to approved venues, and only ADA and tUSD can move.</p>
       <p>After every pair of orders closes, depositors have <span class="v">10 minutes</span> before the agent may open another.</p>
     </div>
-    <p class="note rails-foot">The operator changes these values only by Propose, then Apply. On preprod the apply delay is 0, so a change can apply at once.</p>
   </div>
-  <div class="foot"><span>Values from the Settings record of the preprod deployment</span><span>7</span></div>
+  <div class="foot"><span>Values from the Settings record of the preprod deployment</span><span>6</span></div>
 </section>
 
-<!-- 8 -->
+<!-- 7 -->
 <section class="slide rt">
-  <h2>Every attack we tried on the final deployed vault was refused by its script</h2>
+  <span class="eyebrow">Red team</span>
+  <h2>Every attack we tried on the deployed vault was refused by its script</h2>
   <div class="body">
     <div class="score">
       <div>
         <p class="big"><span>9</span> of 9</p>
-        <p class="cap">attacks refused on preprod, against the final deployed vault, on 11 December 2026</p>
+        <p class="cap">attacks refused on preprod, against the deployed vault, on 11 December 2026</p>
       </div>
       <div>
         <p class="big"><span>30</span> of 30</p>
         <p class="cap">attacks refused on the devnet, through a full vault life cycle, including the paused and halted stages</p>
       </div>
-      <p class="note small">The preprod attacks were evaluated, not submitted, so they have no transactions. The report shows that the vault script failed, not which rule failed.</p>
+      <p class="note">The preprod attacks were evaluated, not submitted, so they have no transactions. The report shows that the vault script failed, not which rule failed.</p>
     </div>
-    <div class="list panel">
+    <div class="list glass">
       <ul>
         <li><span>Deposit while orders are out</span><span class="refused">refused</span></li>
         <li><span>Withdraw while orders are out</span><span class="refused">refused</span></li>
-        <li><span>Merge the returns but keep part of them</span><span class="refused">refused</span></li>
+        <li><span>Settle the returns but keep part of them</span><span class="refused">refused</span></li>
         <li><span>Close using only the pool that values the trade best</span><span class="refused">refused</span></li>
         <li><span>Deposit less than 1,000 ADA</span><span class="refused">refused</span></li>
-        <li><span>The sole holder withdraws all but one share</span><span class="refused">refused</span></li>
+        <li><span>The sole holder withdraws all but a millionth of a share</span><span class="refused">refused</span></li>
         <li><span>An arbitrage that ends with less tUSD</span><span class="refused">refused</span></li>
         <li><span>The agent keeps the arbitrage profit</span><span class="refused">refused</span></li>
         <li><span>A stranger runs the arbitrage</span><span class="refused">refused</span></li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span style="max-width:980px">Report: deployments/red-team-preprod.json. Two stages were skipped, with the reasons recorded. A rehearsal vault on an earlier script let one attack through, a withdrawal to one share; the final script adds the share floor that refuses it (docs/preprod.md).</span><span>8</span></div>
+  <div class="foot"><span>Two stages were skipped, with reasons. A rehearsal script let a withdrawal to a millionth of a share through, and the deployed script refuses it.</span><span>7</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide win balanced">
+  <span class="eyebrow">Why it helps both sides</span>
+  <h2>Arbitrage closes price gaps and fills orders that were waiting</h2>
+  <div class="body">
+    <div class="col glass">
+      <h3>For the market</h3>
+      <p>When one venue prices ADA lower than another, the agent buys where it is cheap and sells where it is dear, and the two prices move closer.</p>
+      <p>When a buyer and a seller on the order book cross, the agent fills both orders in one transaction.</p>
+    </div>
+    <div class="col glass">
+      <h3>For depositors</h3>
+      <p>Any gain stays in the vault, so the same shares own more.</p>
+      <p class="fig">1.0195 to 1.0206 ADA</p>
+      <p class="cap">The ADA in one share, before and after the two live trades of 13 December. Each share also holds about 0.481 tUSD.</p>
+    </div>
+  </div>
+  <p class="note">On preprod the team made the price gaps and posted the crossing orders, so these figures show how the vault works, not a return.</p>
+  <div class="foot"><span>Share figures from the vault's state on chain, in docs/preprod.md</span><span>8</span></div>
 </section>
 
 <!-- 9 -->
-<section class="slide screens">
-  <h2>The frontend shows a depositor the vault, its limits and each trade</h2>
+<section class="slide dep">
+  <span class="eyebrow">A depositor's view</span>
+  <h2>What a depositor does and sees on the site</h2>
   <div class="body">
-    <figure class="wide">
-      <div class="shot"><img src="assets/screens/vault.png" alt="The first screen of the frontend, with the vault, its limits and the two trades"></div>
-      <figcaption>The first screen reads the vault from preprod, links each trade to Cardanoscan and says that the agent is not running now.</figcaption>
-    </figure>
+    <div class="text">
+      <p>On 13 December a test wallet deposited 1,000 ADA, with the matching tUSD, through the site and Eternl. The wallet received 980.91 shares, about 5% of the vault.</p>
+      <p>After the live trades it withdrew half, about 490 shares, for about 500 ADA and 236 tUSD, and kept 490.46 shares.</p>
+      <p class="muted">Withdrawals pause while orders are out and reopen at the settle. Each deposit brings at least 1,000 ADA, and the vault takes at most 20,000 ADA. A management fee of 2% a year is paid to the operator in new shares.</p>
+    </div>
     <figure>
-      <div class="shot"><img src="assets/screens/replay.png" alt="The step-by-step replay of the paired orders"></div>
-      <figcaption>Each trade replays step by step, with the script's checks and the transaction behind each step.</figcaption>
+      <div class="shot"><img src="assets/screens/position-take.png" alt="The Your position page with the test wallet connected, showing 490.46 shares"></div>
+      <figcaption>Your position after the withdrawal, in the recording of 13 December</figcaption>
     </figure>
   </div>
-  <div class="foot"><span>The frontend reads the deployed vault from preprod</span><span>9</span></div>
+  <div class="foot"><span>The site reads the vault from preprod. Each transaction links to Cardanoscan</span><span>9</span></div>
 </section>
 
 <!-- 10 -->
-<section class="slide limits">
-  <h2>What the prototype does not cover yet, and what mainnet needs</h2>
+<section class="slide limits balanced">
+  <span class="eyebrow">Status</span>
+  <h2>Where the prototype stands, and what comes next</h2>
   <div class="body">
-    <div class="col">
-      <h3>Today</h3>
+    <div class="col glass">
+      <h3 class="today">Today</h3>
       <ul>
-        <li>The vault bounds the damage, but it does not make the agent trade well.</li>
-        <li>The vault has not been audited, and the contracts-library it uses is pre-release.</li>
-        <li>On this preprod demo one test key plays agent, operator and fee recipient, and the apply delay is 0. The script still enforces every limit on every trade.</li>
-        <li>Prices are pool spot prices, so a shallow pool can be pushed.</li>
-        <li>The agent is rule-based. No language model is connected yet.</li>
+        <li>The agent is rule-based. The vault bounds the damage, but it does not make the agent trade well.</li>
+        <li>The vault and the contracts-library it uses have not been audited.</li>
+        <li>On this preprod demo one test key plays agent, operator and fee recipient, and the apply delay is 0.</li>
       </ul>
     </div>
-    <div class="col">
-      <h3>Before the vault holds real funds</h3>
+    <div class="col glass">
+      <h3 class="next">Next</h3>
       <ul>
-        <li>An independent audit of the vault, the order book and the library parts they use.</li>
-        <li>A non-zero apply delay, long enough for depositors to leave first.</li>
-        <li>Separate agent and operator keys, with a multisig operator key.</li>
-        <li>An oracle or a pool-depth check beyond spot prices.</li>
-        <li>A withdrawal queue that Open must serve first.</li>
-        <li>A language-model agent behind the same guardrails.</li>
+        <li>A new vault will have a funding phase, in which it takes deposits but makes no trade until it reaches its target size.</li>
+        <li>An AI model will trade behind the same guardrails.</li>
+        <li>The operator will get its own multisig key and a non-zero apply delay, and the vault will be audited independently.</li>
       </ul>
     </div>
   </div>
+  <p class="note">A first 1,000 ADA deposit into the 1,019 ADA vault would have been 49.5% of it, so we pre-filled the vault for 13 December.</p>
   <div class="foot"><span>The full list is in docs/decisions-and-limitations.md</span><span>10</span></div>
 </section>
 
 <!-- 11 -->
 <section class="slide run">
+  <span class="eyebrow">Run it</span>
   <h2>Build, test and run it with the repository's Justfile</h2>
   <div class="body">
-<pre class="code panel"><span class="k">just build</span>            <span class="c"># blueprint, library, frontend</span>
+    <div class="left">
+<pre class="code glass"><span class="k">just build</span>            <span class="c"># blueprint, library, frontend</span>
 <span class="k">just test</span>             <span class="c"># Aiken, off-chain, frontend, devnet</span>
 <span class="k">just frontend</span>         <span class="c"># the web app, against preprod</span>
 <span class="k">just deploy-preprod</span>   <span class="c"># deploy a vault to preprod</span>
 <span class="k">just agent-preprod 1 --dry-run</span></pre>
-    <div class="text">
-      <p class="mono">github.com/saipavan05/devx-2026</p>
-      <p>You need just, Aiken 1.1.24, and Node.js with npm. The devnet suite needs Yaci DevKit. Without it, <span class="mono">just test</span> skips the devnet suite and still passes.</p>
-      <p>The dry run reads the deployed vault and logs the agent's decision without a wallet.</p>
       <div>
-        <p class="small muted">Vault on preprod</p>
+        <p class="label">Vault on preprod</p>
         <p class="addr">addr_test1wz4za0tv87aw7nkgxsgpdmnvhnht9mlxzs63sxkap0sfggqhcp9sn</p>
       </div>
     </div>
+    <div class="text">
+      <div>
+        <p class="label">Repository</p>
+        <p>Link in the submission</p>
+      </div>
+      <p>You need just, Aiken 1.1.24, and Node.js with npm. The devnet suite needs Yaci DevKit. Without it, <span class="mono">just test</span> skips the devnet suite and still passes.</p>
+      <p>The dry run reads the deployed vault and logs the agent's decision without a wallet.</p>
+    </div>
   </div>
-  <div class="foot"><span>Every address and transaction is in docs/preprod.md and deployments/preprod.json</span><span>11</span></div>
+  <div class="foot"><span>The deployment is in deployments/preprod.json, and both runs are in docs/preprod.md</span><span>11</span></div>
 </section>
 
 <!-- 12 -->
 <section class="slide credits">
+  <span class="eyebrow">Credits</span>
   <h2>This project builds on open work</h2>
   <div class="body">
     <div class="col">

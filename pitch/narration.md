@@ -1,109 +1,130 @@
 # Handoff Protocol: narration for the demo video
 
-About 4 minutes 12 seconds, at about 145 words a minute, with short pauses
-where the screen changes.
+589 words, about 4 minutes 4 seconds at 145 words a minute, and about
+4 minutes 25 seconds with a two-second pause between parts. The start times
+below include those pauses.
 
-Each section gives its target start time, what is on screen, and the words
-to say. The on-screen lines are directions for the recording and are not
-spoken. The video moves between the deck, the frontend (run with `just
-frontend`, reading the deployed vault on preprod) and the preprod
-transactions on Cardanoscan.
+The video is the deck with this narration as the voice-over, cutting to
+screen clips. Each section gives its target start time, what is on screen,
+and the words to say. The on-screen lines are directions for the edit and
+are not spoken. The live take of 13 December (take-main.mp4) can be sped up
+or trimmed so that each part lines up with its words, and the words follow
+the take in its own order.
 
-Every figure below is in `docs/preprod.md`. Transaction links go to
-`https://preprod.cardanoscan.io/transaction/<hash>`.
+For the voice, say "tUSD" as "tee U S D" and "Eternl" as "eternal". The
+script and any subtitles keep the written forms.
 
-## 0:00 Opening
+All figures and transactions are in `docs/preprod.md`: the section on
+11 December, and the section "13 December 2026: live run". The agent's
+decisions are in `off-chain/agent-preprod-live.jsonl`. Transaction links go
+to `https://preprod.cardanoscan.io/transaction/<hash>`.
 
-On screen: deck slides 1 to 3.
+## 0:00 The idea in one line
 
-Handoff Protocol is a guarded vault on Cardano. A trading bot or an AI
-model needs a pool of funds to be useful, and giving it a key means
-trusting the code, the model and the key holder together. So we moved the
-limits out of the agent and into the vault's script.
+On screen: deck slide 1, then hero-live.mp4.
 
-## 0:24 The vault on preprod
+Handoff Protocol is a vault on Cardano. A trading agent trades the deposits
+in the vault, and the vault's script keeps every trade within guardrails.
 
-On screen: the frontend, first screen, with the headline "A trading agent
-trades this vault. The Cardano script decides what it may do.", the vault
-picture and the results of 11 December beside it.
+## 0:12 The problem
 
-Here is the vault on preprod. Depositors pool ADA and a test token, tUSD,
-and the trades you will see ran on 11 December. The agent signs trades,
-but every transaction must pass the script's limits, and the agent can move
-money out of the vault only in orders that pay back to it. The agent is rule-based today,
-and its decision step is one interface, so a language model could take its
-place behind the same limits once that step is made asynchronous.
+On screen: deck slide 2.
 
-## 0:59 Feature 2, paired orders at two DEXes
+Today, a bot or an AI model that trades a pool of funds needs a key to the
+money, so the depositors have to trust the code, the model and whoever
+holds the key. We moved the limits out of the agent and into the vault's
+script.
 
-On screen: the frontend, section "The last trades, step by step", tab
-"Paired orders at two DEXes", press Replay; then
-Cardanoscan for the Open transaction
-`43fbfde700fc1469679d20b4ff888baf63fe30ba2447e9f8d7f4d784a5a462f1` and the
-Merge transaction
-`000ce748eaa5f21b194b0e875a4176394fa934fd9063f36698bc690327f5af92`.
+## 0:33 How it works
 
-The paired orders ran first. Minswap and SundaeSwap fill orders through
-batchers, so a trade there is not atomic. The agent placed one limit order
-at each, and the script checked that the vault loses nothing if both fill
-at their limits. Both came back within about a minute, the books closed
-with a loss of zero, and the vault gained 7.86 ADA and 0.50 tUSD.
+On screen: deck slide 3, then hero-replay.mp4.
 
-The market on preprod is our own. We minted tUSD and created both pools,
-and SundaeSwap's price is fixed at 0.53 tUSD per ADA. That fixed price
-makes the gap the agent traded, so this run shows the guardrails working,
-not a market opportunity.
+You deposit ADA and a test token called tUSD, and receive shares of the
+pool. The agent proposes a trade at a DEX or on our order book. The vault
+script checks it against the limits written on chain, and refuses anything
+that breaks one. Then the trade settles, and any gain stays in the vault.
 
-## 1:47 Feature 1, an order-book arbitrage
+## 0:58 Two runs on preprod
 
-On screen: the same section, tab "Arbitrage in one transaction"; then
-Cardanoscan
-for `142ca99b0d7943d76796344cd7b4c76a89e838973dc8137ec06f2aa62824c951`.
+On screen: deck slide 4 for the first sentence only, then take-main.mp4,
+from connecting the wallet to the deposit.
 
-The other feature is an order-book arbitrage. When two outside orders
-cross, the agent takes both in one transaction, and the script checks that
-the vault ends with no less of either asset and with a minimum profit.
-Here the vault sold 38.4 ADA to a bid and bought 48 ADA from an ask, for
-19.2 tUSD each way, and kept 9.6 ADA. The two crossing orders were posted
-by our own market simulator, from a second test wallet.
+We first traded on preprod on the eleventh of December. On the thirteenth
+we ran the vault live. A test wallet connects through Eternl, deposits
+1,000 ADA with the matching tUSD, and receives 980.91 shares, about five
+percent of the vault.
 
-## 2:22 What the agent cannot do
+## 1:17 The live trades
 
-On screen: the frontend, section "What the agent cannot do".
+On screen: take-main.mp4, the live trades on the ring; then take-scan.mp4,
+the Cardanoscan pages of the paired trade; then deck slide 5 from "Both
+batchers fill", held through the next part.
 
-Now let us look at the limits, which the script reads from Settings on
-chain. Trading stops once a day's losses pass 10 ADA, about one percent of
-the vault's ADA, until the period ends. At most 200 ADA and 100 tUSD can be out
-in orders, and every order pays back only to the vault. The operator
-changes these values by a proposal and then an apply step, and here the
-delay between the two is zero. On this preprod demo one test key plays
-agent, operator and fee recipient. The script still enforces every limit
-on every trade, and separate keys and a real wait come before mainnet.
+First the agent takes two crossing orders from our simulator, and the vault
+gains 9.6 ADA. Next it opens a pair of orders with about 190 ADA, buying
+tUSD at SundaeSwap and selling it at Minswap. These are the real SundaeSwap
+and Minswap V2 order contracts on preprod, and if both orders fill at their
+limits, the vault gains at least 11 ADA. Both batchers fill within about a
+minute, and at the settle the vault has gained 12.06 ADA and half a tUSD.
 
-## 3:09 Try to break it
+## 1:54 How the price gap was made
 
-On screen: the frontend, section "Try to break it"; replay one attempt.
+On screen: deck slide 5, held.
 
-Then we tried to break it. We ran nine of our attacks against the final
-deployed vault, such as a stranger running the arbitrage or the agent keeping
-the profit, and the vault script refused all nine. They were evaluated, not
-submitted, so they have no transactions. A rehearsal vault before it let
-one attack through, and the final script refuses that attack. On the local
-devnet, all thirty of our attacks are refused through a full life cycle of
-the vault.
+We made that market ourselves. We minted tUSD, created both pools, and
+opened this price gap by selling 300 ADA and then 320 ADA more into our
+Minswap pool. After the first sale the agent took the crossing orders but
+declined a paired trade, because the gap was then too small to cover the
+batcher fees and the price impact.
 
-## 3:45 What a depositor sees
+## 2:21 The guardrails
 
-On screen: the frontend, section "If you deposit".
+On screen: deck slide 6, with the three rules spoken highlighted in turn
+(the loss stop, the caps on orders out, every order pays back only to the
+vault), then slide 7.
 
-For a depositor, deposits and withdrawals are in kind, and withdrawals
-stay open during a pause.
+Whatever the agent decides, the vault script holds it to the limits.
+Trading stops once a day's losses pass 10 ADA, at most 200 ADA and 100 tUSD
+can be out in orders, and every order pays back only to the vault. The
+script refused all nine attacks we ran on the deployed vault.
 
-## 3:54 Close
+## 2:45 Why it helps both sides
 
-On screen: deck slide 10, then slide 11.
+On screen: deck slide 8.
 
-So you have seen two trades on preprod and nine attacks refused by the
-same script. Handoff Protocol is still a prototype. It has not been
-audited, and before mainnet it also needs price protection beyond spot
-prices.
+The trading helps the market as well. The agent buys ADA where it is cheap
+and sells it where it is dear, so the two prices move closer, and waiting
+orders get filled. Over the two live trades the ADA in one share went from
+1.0195 to 1.0206. Since we made the gaps, that figure shows how the vault
+works, not a return.
+
+## 3:13 A depositor's view
+
+On screen: take-main.mp4, the withdrawal and its Cardanoscan page; then
+take-eternl.mp4, Eternl's history; then take-main.mp4, Your position, or
+deck slide 9.
+
+Back to our depositor. The wallet withdraws half its shares for about
+500 ADA and 236 tUSD, and the withdrawal shows on Cardanoscan and in
+Eternl, leaving 490.46 shares. Withdrawals pause only while orders are out,
+and open again at the settle.
+
+## 3:32 Where it stands, and what comes next
+
+On screen: deck slide 10.
+
+Handoff Protocol is still a prototype. The vault has not been audited, the
+agent is rule-based, and on this demo one test key plays agent, operator
+and fee recipient, so that key could also change the limits. Next comes a
+funding phase, with no trading until a vault reaches its target size. A
+first 1,000 ADA deposit would have been 49.5 percent of our small vault, so
+we pre-filled it for this run. After that come an AI model behind the same
+guardrails, separate keys and an audit.
+
+## 4:11 Close
+
+On screen: deck slide 11, then slide 1.
+
+So you have seen a deposit, two live trades within the guardrails, one
+trade the agent declined, and a withdrawal. The link to the repository is
+in our submission.
