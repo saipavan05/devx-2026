@@ -235,7 +235,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
     <span class="eyebrow">Vault on Cardano preprod</span>
     <h1>Handoff Protocol</h1>
     <p class="sub">A trading agent trades your deposit in the vault. <span class="ink">The Cardano script keeps it within guardrails.</span></p>
-    <p class="meta">Cardano DevX Hackathon, December 2026<br>Deployed on Cardano preprod, with trades run on 11 and 13 December 2026</p>
+    <p class="meta">Cardano DevX Hackathon, December 2026<br>Running on Cardano preprod, live run on 13 December 2026<br>All amounts are preprod test tokens, tADA and tUSD</p>
   </div>
   <figure class="shot"><img src="assets/screens/ring.png" alt="The vault ring on the site, with the agent, the depositors and the three venues around the vault script"></figure>
 </section>
@@ -265,7 +265,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
   <h2>Every trade passes through the vault script</h2>
   <div class="body">
     <ol>
-      <li><span><span class="who dep">Depositor</span>You deposit ADA and tUSD, and receive shares of the pool.</span></li>
+      <li><span><span class="who dep">Depositor</span>You deposit test ADA and tUSD on preprod, and receive shares of the pool.</span></li>
       <li><span><span class="who agt">Agent</span>The agent proposes a trade at Minswap V2, SundaeSwap or the order book.</span></li>
       <li><span><span class="who scr">Vault script</span>The script checks the trade against the limits in Settings and refuses any transaction that breaks one.</span></li>
       <li><span><span class="who set">Settle</span>The trade settles, and any gain stays in the vault and raises the value of every share.</span></li>
@@ -276,25 +276,44 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
 </section>
 
 <!-- 4 -->
-<section class="slide first balanced">
-  <span class="eyebrow">First run</span>
-  <h2>The first run on preprod, on 11 December</h2>
+<section class="slide win why balanced">
+  <span class="eyebrow">Why it matters</span>
+  <h2>Many holders, one strategy, and money the agent can never take</h2>
   <div class="body">
-    <div class="tcard glass">
-      <h3>Paired orders at SundaeSwap and Minswap V2</h3>
-      <p class="fig">+7.86 ADA <small>and +0.50 tUSD</small></p>
-      <p>The agent placed one limit order at each DEX, and the script checked that the vault loses nothing if both fill at their limits. Both filled within about a minute, and the vault booked no loss.</p>
-      <div class="links"><span>Open <a class="hash" href="https://preprod.cardanoscan.io/transaction/43fbfde700fc1469679d20b4ff888baf63fe30ba2447e9f8d7f4d784a5a462f1">43fbfde7…</a></span><span>Settle <a class="hash" href="https://preprod.cardanoscan.io/transaction/000ce748eaa5f21b194b0e875a4176394fa934fd9063f36698bc690327f5af92">000ce748…</a></span></div>
+    <div class="col glass">
+      <h3>For holders</h3>
+      <p>Pool your funds and take part in arbitrage that an agent runs for you, day and night.</p>
+      <p>Each share is the same slice of the pool, so any gain is shared by everyone in it.</p>
     </div>
-    <div class="tcard glass">
-      <h3>Order-book arbitrage in one transaction</h3>
-      <p class="fig">+9.60 ADA</p>
-      <p>Two orders on the order book crossed. The vault sold 38.4 ADA to the bid and bought 48 ADA from the ask, for 19.2 tUSD each way, and kept the difference.</p>
-      <div class="links"><span>Arbitrage <a class="hash" href="https://preprod.cardanoscan.io/transaction/142ca99b0d7943d76796344cd7b4c76a89e838973dc8137ec06f2aa62824c951">142ca99b…</a></span></div>
+    <div class="col glass">
+      <h3>Your money stays protected</h3>
+      <p>The agent can trade the pool but not take it. Every order pays back only to the vault, and the orders out at once are capped in size.</p>
+      <p>Trading stops when a day's losses pass the limit.</p>
+    </div>
+    <div class="col glass">
+      <h3>For Cardano</h3>
+      <p>Pooled funds trading across the DEXes keep their prices in line and fill orders that would otherwise wait.</p>
+      <p>This is market making, done by many holders together.</p>
     </div>
   </div>
-  <p class="note">We minted tUSD and created both pools, and SundaeSwap's price is fixed at 0.53 tUSD per ADA. The crossing orders were posted by our own market simulator.</p>
-  <div class="foot"><span>Run on preprod on 11 December 2026. Figures from docs/preprod.md</span><span>4</span></div>
+  <p class="note">A prototype on preprod, not audited. Gains depend on price gaps, and none is promised.</p>
+  <div class="foot"><span>Handoff Protocol</span><span>4</span></div>
+</section>
+
+<!-- 4b -->
+<section class="slide how design">
+  <span class="eyebrow">Design and build</span>
+  <h2>The agent decides the trade. The vault script decides what is allowed.</h2>
+  <div class="body">
+    <ol>
+      <li><span><span class="who scr">Pool</span>One script address holds the pool's tADA and tUSD.</span></li>
+      <li><span><span class="who dep">Depositor shares</span>A deposit mints shares and a withdrawal burns them. Each share is the same slice of the pool.</span></li>
+      <li><span><span class="who agt">Agent</span>Reads prices from the venues' own pools and the order book, and builds the trade. Rule-based today, with room for an AI model behind the same limits.</span></li>
+      <li><span><span class="who set">Strategy execution</span>Orders at Minswap V2 and SundaeSwap, and arbitrage on the order book. The script checks each one against the limits in the Settings record.</span></li>
+    </ol>
+    <figure class="shot"><img src="assets/screens/ring.png" alt="The vault ring on the site"></figure>
+  </div>
+  <div class="foot"><span>Tested on a local devnet and against nine attacks, then deployed to Cardano preprod.</span><span>5</span></div>
 </section>
 
 <!-- 5 -->
@@ -303,26 +322,26 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
   <h2>On 13 December the agent ran live, at the real SundaeSwap and Minswap V2 order contracts</h2>
   <div class="body">
     <div class="text">
-      <p>The agent bought tUSD at SundaeSwap and sold it at Minswap, with 190.58 ADA in. The order limits guaranteed the vault a gain of at least 11.03 ADA if both orders filled.</p>
-      <p>Both batchers filled within about a minute, and the vault gained 12.06 ADA and 0.50 tUSD. Earlier in the run, an arbitrage on two crossing orders from our simulator, <a class="hash" href="https://preprod.cardanoscan.io/transaction/3bda5f2a21a45c219abb645dc47adf252f43e21aff5d823c00da8d18fbf660b5">3bda5f2a…</a>, added 9.60 ADA.</p>
-      <p class="note">We made this price gap. Our simulator wallet sold 300 ADA into our own Minswap pool, and later 320 ADA more. After the first sale the agent took the arbitrage, but until the second sale it declined a paired DEX trade, because the gap was too small to cover the batcher fees and the price impact.</p>
+      <p>The agent bought tUSD at SundaeSwap and sold it at Minswap, with 190.58 tADA in. The order limits guaranteed the vault a gain of at least 11.03 tADA if both orders filled.</p>
+      <p>Both batchers filled within about a minute, and the vault gained 12.06 tADA and 0.50 tUSD. Earlier in the run, an arbitrage on two crossing orders from our simulator, <a class="hash" href="https://preprod.cardanoscan.io/transaction/3bda5f2a21a45c219abb645dc47adf252f43e21aff5d823c00da8d18fbf660b5">3bda5f2a…</a>, added 9.60 tADA.</p>
+      <p class="note">We made this price gap. Our simulator wallet sold 300 tADA into our own Minswap pool, and later 320 tADA more. After the first sale the agent took the arbitrage, but until the second sale it declined a paired DEX trade, because the gap was too small to cover the batcher fees and the price impact.</p>
     </div>
     <div class="card glass">
       <ol class="steps">
-        <li><span>The agent opens two orders, 190.58 ADA in.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/6fa62356fa77d0c6a7e6c85ad2c4fe8a6a13428ce1b508fafe92045b4cdd7aa8">6fa62356…</a></li>
+        <li><span>The agent opens two orders, 190.58 tADA in.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/6fa62356fa77d0c6a7e6c85ad2c4fe8a6a13428ce1b508fafe92045b4cdd7aa8">6fa62356…</a></li>
         <li><span>The SundaeSwap batcher fills its order.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/aaf2afdbd73bddecc04c9b337ebdb061a1b7916d6e0b171196d9a93993772efd">aaf2afdb…</a></li>
         <li><span>The Minswap batcher fills its order.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/86007aa189b7cbbeb070933682bf61e9afdafe3517969c7339541e954a49cc4c">86007aa1…</a></li>
         <li><span>The agent settles the trade into the vault.</span><a class="hash" href="https://preprod.cardanoscan.io/transaction/cce25c92ff1e4cccb1f4461fd7f419ff00eae8501b8440b0b704a69c18e49f19">cce25c92…</a></li>
       </ol>
       <table style="margin-top:10px">
-        <tr><th>Vault</th><th class="num">ADA</th><th class="num">tUSD</th></tr>
+        <tr><th>Vault</th><th class="num">tADA</th><th class="num">tUSD</th></tr>
         <tr><td>before Open</td><td class="num">19,878.085215</td><td class="num">9,373.165044</td></tr>
         <tr><td>after the settle</td><td class="num">19,890.140887</td><td class="num">9,373.667557</td></tr>
       </table>
-      <p class="res gain">+12.055672 ADA, +0.502513 tUSD</p>
+      <p class="res gain">+12.055672 tADA, +0.502513 tUSD</p>
     </div>
   </div>
-  <div class="foot"><span>Run on preprod on 13 December 2026, against the team's own pools. Transactions in docs/preprod.md</span><span>5</span></div>
+  <div class="foot"><span>Run on preprod on 13 December 2026, against the team's own pools. Transactions in docs/preprod.md</span><span>6</span></div>
 </section>
 
 <!-- 6 -->
@@ -332,17 +351,17 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
   <p class="note caveat">The operator changes these values only by Propose, then Apply. On this preprod demo one test key is both agent and operator and the apply delay is 0, so that key could change them at once.</p>
   <div class="body">
     <div class="rails">
-      <p>Trading stops once a day's losses pass <span class="v">10 ADA</span>, and stays stopped until that one-day period ends.</p>
-      <p>At most <span class="v">200 ADA</span> and <span class="v">100 tUSD</span> can be out in orders at once, in at most <span class="v">2</span> orders.</p>
+      <p>Trading stops once a day's losses pass <span class="v">10 tADA</span>, and stays stopped until that one-day period ends.</p>
+      <p>At most <span class="v">200 tADA</span> and <span class="v">100 tUSD</span> can be out in orders at once, in at most <span class="v">2</span> orders.</p>
       <p>Each order's limit lies within <span class="v">3%</span> of what its venue's pool would pay for that size.</p>
-      <p>If both orders of a pair fill at their limits, the vault loses nothing and gains at least <span class="v">1 ADA</span> or <span class="v">0.5 tUSD</span>.</p>
+      <p>If both orders of a pair fill at their limits, the vault loses nothing and gains at least <span class="v">1 tADA</span> or <span class="v">0.5 tUSD</span>.</p>
       <p>An arbitrage must end with no less of either asset, and the profit stays in the pool.</p>
       <p>Every order pays back only to the vault. A pair's window ends within <span class="v">30 minutes</span> of Open, and then anyone may cancel its orders.</p>
-      <p>Only the agent's key can trade, orders go only to approved venues, and only ADA and tUSD can move.</p>
+      <p>Only the agent's key can trade, orders go only to approved venues, and only tADA and tUSD can move.</p>
       <p>After every pair of orders closes, depositors have <span class="v">10 minutes</span> before the agent may open another.</p>
     </div>
   </div>
-  <div class="foot"><span>Values from the Settings record of the preprod deployment</span><span>6</span></div>
+  <div class="foot"><span>Values from the Settings record of the preprod deployment</span><span>7</span></div>
 </section>
 
 <!-- 7 -->
@@ -353,7 +372,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
     <div class="score">
       <div>
         <p class="big"><span>9</span> of 9</p>
-        <p class="cap">attacks refused on preprod, against the deployed vault, on 11 December 2026</p>
+        <p class="cap">attacks refused on preprod, against the deployed vault</p>
       </div>
       <div>
         <p class="big"><span>30</span> of 30</p>
@@ -367,7 +386,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
         <li><span>Withdraw while orders are out</span><span class="refused">refused</span></li>
         <li><span>Settle the returns but keep part of them</span><span class="refused">refused</span></li>
         <li><span>Close using only the pool that values the trade best</span><span class="refused">refused</span></li>
-        <li><span>Deposit less than 1,000 ADA</span><span class="refused">refused</span></li>
+        <li><span>Deposit less than 1,000 tADA</span><span class="refused">refused</span></li>
         <li><span>The sole holder withdraws all but a millionth of a share</span><span class="refused">refused</span></li>
         <li><span>An arbitrage that ends with less tUSD</span><span class="refused">refused</span></li>
         <li><span>The agent keeps the arbitrage profit</span><span class="refused">refused</span></li>
@@ -375,7 +394,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
       </ul>
     </div>
   </div>
-  <div class="foot"><span>Two stages were skipped, with reasons. A rehearsal script let a withdrawal to a millionth of a share through, and the deployed script refuses it.</span><span>7</span></div>
+  <div class="foot"><span>Two stages were skipped, with reasons. A rehearsal script let a withdrawal to a millionth of a share through, and the deployed script refuses it.</span><span>8</span></div>
 </section>
 
 <!-- 8 -->
@@ -391,12 +410,12 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
     <div class="col glass">
       <h3>For depositors</h3>
       <p>Any gain stays in the vault, so the same shares own more.</p>
-      <p class="fig">1.0195 to 1.0206 ADA</p>
-      <p class="cap">The ADA in one share, before and after the two live trades of 13 December. Each share also holds about 0.481 tUSD.</p>
+      <p class="fig">1.0195 to 1.0206 tADA</p>
+      <p class="cap">The tADA in one share, before and after the two live trades of 13 December. Each share also holds about 0.481 tUSD.</p>
     </div>
   </div>
   <p class="note">On preprod the team made the price gaps and posted the crossing orders, so these figures show how the vault works, not a return.</p>
-  <div class="foot"><span>Share figures from the vault's state on chain, in docs/preprod.md</span><span>8</span></div>
+  <div class="foot"><span>Share figures from the vault's state on chain, in docs/preprod.md</span><span>9</span></div>
 </section>
 
 <!-- 9 -->
@@ -405,16 +424,41 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
   <h2>What a depositor does and sees on the site</h2>
   <div class="body">
     <div class="text">
-      <p>On 13 December a test wallet deposited 1,000 ADA, with the matching tUSD, through the site and Eternl. The wallet received 980.91 shares, about 5% of the vault.</p>
-      <p>After the live trades it withdrew half, about 490 shares, for about 500 ADA and 236 tUSD, and kept 490.46 shares.</p>
-      <p class="muted">Withdrawals pause while orders are out and reopen at the settle. Each deposit brings at least 1,000 ADA, and the vault takes at most 20,000 ADA. A management fee of 2% a year is paid to the operator in new shares.</p>
+      <p>On 13 December a test wallet deposited 1,000 tADA, with the matching tUSD, through the site and Eternl. The wallet received 980.91 shares, about 5% of the vault.</p>
+      <p>After the live trades it withdrew half, about 490 shares, for about 500 tADA and 236 tUSD, and kept 490.46 shares.</p>
+      <p class="muted">Withdrawals pause while orders are out and reopen at the settle. Each deposit brings at least 1,000 tADA, and the vault takes at most 20,000 tADA. A management fee of 2% a year is paid to the operator in new shares.</p>
     </div>
     <figure>
       <div class="shot"><img src="assets/screens/position-take.png" alt="The Your position page with the test wallet connected, showing 490.46 shares"></div>
       <figcaption>Your position after the withdrawal, in the recording of 13 December</figcaption>
     </figure>
   </div>
-  <div class="foot"><span>The site reads the vault from preprod. Each transaction links to Cardanoscan</span><span>9</span></div>
+  <div class="foot"><span>The site reads the vault from preprod. Each transaction links to Cardanoscan</span><span>10</span></div>
+</section>
+
+<!-- business -->
+<section class="slide win biz balanced">
+  <span class="eyebrow">Business model</span>
+  <h2>The vault pays its way, and trades only when a trade pays</h2>
+  <div class="body">
+    <div class="col glass">
+      <h3>Revenue</h3>
+      <p>A management fee of 2% a year, paid to the operator in new shares and enforced by the script.</p>
+      <p>The operator earns more only when the pool grows.</p>
+    </div>
+    <div class="col glass">
+      <h3>Only net-positive trades</h3>
+      <p>The script refuses a paired trade unless it gains at least 1&nbsp;tADA when both orders fill at their limits.</p>
+      <p>On 13 December the agent declined a trade whose gap did not cover the batcher fees and the price impact.</p>
+    </div>
+    <div class="col glass">
+      <h3>Bounded costs</h3>
+      <p>At most 2.50&nbsp;tADA of batcher fee per order, and at most 10&nbsp;tADA of loss a day.</p>
+      <p>The agent's own wallet pays the transaction fee of an arbitrage.</p>
+    </div>
+  </div>
+  <p class="note">Planned, not built: a performance fee on gains, a vault for each strategy, and agents from other teams behind the same guardrails.</p>
+  <div class="foot"><span>Fee and limits from the Settings record of the preprod deployment</span><span>11</span></div>
 </section>
 
 <!-- 10 -->
@@ -439,8 +483,8 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
       </ul>
     </div>
   </div>
-  <p class="note">A first 1,000 ADA deposit into the 1,019 ADA vault would have been 49.5% of it, so we pre-filled the vault for 13 December.</p>
-  <div class="foot"><span>The full list is in docs/decisions-and-limitations.md</span><span>10</span></div>
+  <p class="note">A first 1,000 tADA deposit into the 1,019 tADA vault would have been 49.5% of it, so we pre-filled the vault for 13 December.</p>
+  <div class="foot"><span>The full list is in docs/decisions-and-limitations.md</span><span>12</span></div>
 </section>
 
 <!-- 11 -->
@@ -468,7 +512,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
       <p>The dry run reads the deployed vault and logs the agent's decision without a wallet.</p>
     </div>
   </div>
-  <div class="foot"><span>The deployment is in deployments/preprod.json, and both runs are in docs/preprod.md</span><span>11</span></div>
+  <div class="foot"><span>The deployment is in deployments/preprod.json, and the live run is in docs/preprod.md</span><span>13</span></div>
 </section>
 
 <!-- 12 -->
@@ -489,7 +533,7 @@ figcaption { font-size: 16px; line-height: 1.45; color: var(--text-3); }
       <p>The fonts are Barlow and IBM Plex Mono, through @fontsource. The frontend uses motion, and some of its visual patterns are adapted from Magic UI.</p>
     </div>
   </div>
-  <div class="foot"><span>Handoff Protocol</span><span>12</span></div>
+  <div class="foot"><span>Handoff Protocol</span><span>14</span></div>
 </section>
 
 </body>

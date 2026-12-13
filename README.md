@@ -7,6 +7,12 @@ the limits on every trade.
 **Live demo:** <https://handoff-protocol.vercel.app>, reading the deployed
 vault on Cardano preprod. All amounts on preprod are test tokens.
 
+**Demo video:** <https://handoff-protocol.vercel.app/handoff-protocol-pitch.mp4>
+(about six minutes, with subtitles). The slides are in
+[pitch/handoff-protocol-pitch.pdf](pitch/handoff-protocol-pitch.pdf), and the
+presentation for the live session is
+[pitch/handoff-protocol-presentation.pdf](pitch/handoff-protocol-presentation.pdf).
+
 ## Why it matters
 
 - **Holders take part in strategies they could not run alone.** Arbitrage
