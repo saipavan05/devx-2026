@@ -28,6 +28,9 @@ arbitrage took were posted by our own market simulator from a second test
 wallet. Section [Results on preprod](#results-on-preprod)
 gives the transactions.
 
+The frontend is live at <https://handoff-protocol.vercel.app>, reading the
+deployed vault on preprod.
+
 ## At a glance
 
 - **Problem.** An automated trader, whether a bot or an AI model, needs
@@ -186,7 +189,8 @@ limitations page).
 
 ## The frontend
 
-The frontend (`frontend/`, Vite and React) reads the deployed vault from
+The frontend (`frontend/`, Vite and React; live at
+<https://handoff-protocol.vercel.app>) reads the deployed vault from
 preprod through Koios, with no key needed, and switches to Blockfrost by
 itself if Koios's free limit runs out and a Blockfrost key is configured. Its first screen shows the live vault and a
 replay of the agent's preprod run. Other pages set out what the agent cannot do, let a visitor try
