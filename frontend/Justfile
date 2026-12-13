@@ -1,0 +1,33 @@
+# Frontend component (Vite + React + MeshJS), preprod
+# Part of devx-2026. Copy .env.example to .env for a provider key.
+
+_install: _off-chain
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+# The page imports the off-chain package (file:../off-chain) from its dist/;
+# build it when that is missing or older than its sources.
+_off-chain:
+    @if [ ! -f ../off-chain/dist/handoff.js ] || [ -n "$(find ../off-chain/src ../off-chain/package.json -newer ../off-chain/dist/handoff.js -print -quit)" ]; then just -f ../off-chain/Justfile build; fi
+
+# Typecheck and bundle into dist/.
+build: _install
+    @npm run --silent build
+
+# Unit tests; offline.
+test: _install
+    @npm run --silent test
+
+# Build, serve dist/ with `vite preview` and load every route in headless Chromium.
+smoke: _install
+    @npm run --silent smoke
+
+# Dev server against preprod.
+dev: _install
+    npm run dev
+
+# Serve the built dist/ (with the /koios proxy a static host lacks).
+preview: build
+    npm run preview
+
+clean:
+    rm -rf dist node_modules/.vite

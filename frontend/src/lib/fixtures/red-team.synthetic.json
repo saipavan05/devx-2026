@@ -1,0 +1,27 @@
+{
+  "note": "Synthetic test fixture for logs.test.ts, not a real red-team report.",
+  "generatedAt": "2000-01-01T00:00:00Z",
+  "attempts": [
+    {
+      "id": "synthetic-1",
+      "attack": "Synthetic: the agent sends vault ADA to its own address",
+      "guardrail": "Value leaves the pool only into legs at a listed venue",
+      "failingScript": "vault.spend(Open)",
+      "reason": "synthetic"
+    },
+    {
+      "id": "synthetic-2",
+      "attack": "Synthetic: an order datum names the agent as owner",
+      "guardrail": "Value leaves the pool only into legs at a listed venue",
+      "failingScript": "vault.spend(Open)",
+      "reason": "synthetic"
+    },
+    {
+      "id": "synthetic-3",
+      "attack": "Synthetic: a leg pays an unlisted address",
+      "guardrail": "Value leaves the pool only into legs at a listed venue",
+      "failingScript": "vault.spend(Open)",
+      "reason": "synthetic"
+    }
+  ]
+}

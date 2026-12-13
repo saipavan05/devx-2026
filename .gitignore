@@ -33,6 +33,10 @@ devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
 
+# Frontend
+frontend/dist/
+frontend/.env
+
 # devnet leftovers at the root
 /logs/
 /yaci-cli.history
