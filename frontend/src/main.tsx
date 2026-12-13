@@ -3,11 +3,15 @@ import { createRoot } from "react-dom/client";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
+import "@fontsource/barlow/700.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import { App } from "./App";
 import "./styles.css";
 import "./product.css";
+import "./r6.css";
+import "./r7.css";
+import "./r8.css";
 
 /** A render error shows a plain panel with a reload, never a blank page. */
 class Boundary extends Component<{ children: ReactNode }, { error: string | null }> {

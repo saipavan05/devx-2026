@@ -11,6 +11,7 @@ import { Hash } from "../ui/parts";
 import { actionOf } from "../ui/sources";
 import { Stamp, useText } from "../story/bits";
 import { ACTOR_NAME, ATTACK_NOTES, VAULT_SOURCE_PATH, VAULT_SOURCE_URL } from "../story/record";
+import { Count } from "../ui/fx";
 
 export type UnitTests = { count: number; line: (name: string) => number | null } | null;
 
@@ -65,6 +66,7 @@ export function Attacks({ redTeam, tests }: { redTeam: RedTeam | undefined; test
     <section className="attacks-page" aria-labelledby="atk-title">
       <header className="atk-head">
         <div>
+          <span className="eyebrow">Red team, live on preprod</span>
           <h2 id="atk-title">Try to break it</h2>
           <p>
             Our red-team script played a hostile agent, a stranger and depositors, and built each forbidden move as a real transaction against the live vault on preprod.{" "}
@@ -73,10 +75,10 @@ export function Attacks({ redTeam, tests }: { redTeam: RedTeam | undefined; test
         </div>
         <p className="atk-score" aria-label={`${refused + through} tried, ${refused} refused, ${through} got through`}>
           <span>
-            <span className="atk-n tnum">{refused + through}</span> tried
+            <span className="atk-n tnum"><Count v={String(refused + through)} /></span> tried
           </span>
           <span>
-            <span className="atk-n tnum">{refused}</span> refused
+            <span className="atk-n tnum"><Count v={String(refused)} /></span> refused
           </span>
           <span>
             <span className={`atk-n tnum${through ? " bad" : ""}`}>{through}</span> got through
@@ -248,9 +250,9 @@ export function Attempt({ a, tests, onClose }: { a: RedTeamAttempt; tests: UnitT
             <AnimatePresence>
               {beat >= BEATS && (
                 <motion.div
-                  initial={reduce ? false : { opacity: 0, scale: 1.9, rotate: -14 }}
+                  initial={reduce ? false : { opacity: 0, scale: 1.12, rotate: -9 }}
                   animate={{ opacity: 1, scale: 1, rotate: -7 }}
-                  transition={{ type: "spring", stiffness: 520, damping: 22, mass: 0.8 }}
+                  transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <Stamp kind="no" big>
                     Refused

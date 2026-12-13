@@ -14,8 +14,8 @@ import { TRADES_DAY } from "../story/record";
 type Step = { who: string; voice: "agent" | "script" | "venue" | "vault"; title: string; body: ReactNode };
 type Check = { ok: boolean; text: ReactNode };
 
-const STEP_S = 0.55;
-const CHECK_S = 0.11;
+const STEP_S = 1.1;
+const CHECK_S = 0.2;
 
 export type Run = "f2" | "f1";
 
@@ -35,13 +35,12 @@ export function Replay({ read, limits, extras, run, onRun, onRetry }: { read: Cy
     <section className="replay" id="replay" aria-labelledby="replay-title" ref={box}>
       <header className="replay-head">
         <div>
+          <span className="eyebrow">Replay</span>
           <h2 id="replay-title">The last trades, step by step</h2>
           <p className="sub">
             Preprod, {TRADES_DAY}. Each step is a transaction you can open.{" "}
-            {c?.from === "record"
-              ? "Amounts are from the run record (the agent's decision log, which notes the vault before each transaction) until the transactions themselves are read from preprod."
-              : "Amounts are read from the chain, the agent's reasons from its decision log of that run."}{" "}
-            The ticks restate the script's rules with the figures recomputed here.
+            {c?.from === "record" ? "Amounts from the agent's run record until the chain read lands." : "Amounts from the chain; reasons from the agent's log."} Ticks are
+            recomputed here.
           </p>
         </div>
         <div className="rp-ctl">
@@ -65,8 +64,11 @@ export function Replay({ read, limits, extras, run, onRun, onRetry }: { read: Cy
       </header>
 
       {read.error && (
-        <p className="empty-line" role="status">
-          {c ? "Shown from the run record: the" : "The"} trades' transactions could not be read from preprod just now ({read.error}). They are on chain; this is a failed read.{" "}
+        <p className="fx-note" role="status" title={read.error}>
+          <span className="fx-note-k">{c ? "From the run record" : "Not read"}</span>
+          <span className="fx-note-t">
+            Preprod {/429|rate|quota|limit/i.test(read.error) ? "is rate-limiting reads" : "did not answer"}; the trades are on chain, only this read failed.
+          </span>
           <button type="button" className="link-btn" onClick={onRetry}>
             Try again
           </button>
@@ -108,7 +110,7 @@ function Steps({ steps, play, instant }: { steps: Item[]; play: boolean; instant
             className={`step voice-${step.voice}${on ? " is-lit" : ""}`}
             initial={false}
             animate={{ opacity: on ? 1 : 0.32 }}
-            transition={{ duration: instant ? 0 : 0.35 }}
+            transition={{ duration: instant ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }}
             aria-current={on && i === lit - 1 && !instant ? "step" : undefined}
           >
             <p className="step-who">
@@ -120,8 +122,8 @@ function Steps({ steps, play, instant }: { steps: Item[]; play: boolean; instant
               {verdict && (
                 <motion.span
                   initial={false}
-                  animate={on ? { opacity: 1, scale: 1 } : { opacity: 0, scale: instant ? 1 : 1.6 }}
-                  transition={instant ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 24, delay: on ? 0.15 + (checks?.length ?? 0) * CHECK_S : 0 }}
+                  animate={on ? { opacity: 1, scale: 1 } : { opacity: 0, scale: instant ? 1 : 1.08 }}
+                  transition={instant ? { duration: 0 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: on ? 0.3 + (checks?.length ?? 0) * CHECK_S : 0 }}
                 >
                   {verdict}
                 </motion.span>
@@ -135,7 +137,7 @@ function Steps({ steps, play, instant }: { steps: Item[]; play: boolean; instant
                     key={j}
                     initial={false}
                     animate={{ opacity: on ? 1 : 0.25 }}
-                    transition={{ duration: instant ? 0 : 0.2, delay: instant || !on ? 0 : 0.15 + j * CHECK_S }}
+                    transition={{ duration: instant ? 0 : 0.6, ease: [0.22, 1, 0.36, 1], delay: instant || !on ? 0 : 0.3 + j * CHECK_S }}
                     className={k.ok ? "ck-ok" : "ck-no"}
                   >
                     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -151,7 +153,7 @@ function Steps({ steps, play, instant }: { steps: Item[]; play: boolean; instant
                 className="step-foot"
                 initial={false}
                 animate={{ opacity: on ? 1 : 0 }}
-                transition={{ duration: instant ? 0 : 0.25, delay: instant || !on ? 0 : checks ? 0.2 + checks.length * CHECK_S : 0.1 }}
+                transition={{ duration: instant ? 0 : 0.6, ease: [0.22, 1, 0.36, 1], delay: instant || !on ? 0 : checks ? 0.4 + checks.length * CHECK_S : 0.2 }}
               >
                 {foot}
               </motion.div>

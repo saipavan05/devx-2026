@@ -1,0 +1,699 @@
+/* Glass layer: light, glassy, a little luminous. Loaded last, so it
+   overrides styles.css and product.css. Colour meanings are unchanged: blue is the
+   script, amber the agent, green a gain, red a refusal. */
+
+:root {
+  --p-ink: #0d1520;
+  --p-ink-2: #3b4856;
+  --p-ink-3: #56626f;
+  --p-paper: #f5f7fb;
+  --p-line: #e1e6ee;
+  --p-line-2: #c8d0dc;
+
+  --glow-blue: rgb(47 84 255 / 0.16);
+  --glow-cyan: rgb(0 170 220 / 0.12);
+  --hair: linear-gradient(135deg, rgb(47 84 255 / 0.34), rgb(255 255 255 / 0.7) 38%, rgb(13 21 32 / 0.09) 70%, rgb(0 170 220 / 0.28));
+  --glass: linear-gradient(180deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.78));
+  --lift: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 1px 2px rgb(13 21 32 / 0.04), 0 14px 34px -18px rgb(28 48 140 / 0.22);
+  --lift-hover: inset 0 1px 0 rgb(255 255 255 / 0.95), 0 0 0 1px rgb(47 84 255 / 0.18), 0 22px 46px -20px rgb(47 84 255 / 0.38);
+  --t-30: 2.125rem;
+}
+
+/* --- Page light: a faint grid that fades out, and two soft blooms -------------------- */
+
+body {
+  background:
+    radial-gradient(60rem 36rem at 78% -6rem, var(--glow-blue), transparent 70%),
+    radial-gradient(44rem 30rem at -8% 18rem, var(--glow-cyan), transparent 70%),
+    var(--surface-0);
+  background-repeat: no-repeat;
+}
+
+.app {
+  position: relative;
+  isolation: isolate;
+}
+
+.app::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1400px;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(13 21 32 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(13 21 32 / 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 0%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(70% 60% at 50% 0%, #000 20%, transparent 80%);
+}
+
+/* --- Bar ------------------------------------------------------------------------------ */
+
+.bar {
+  background: rgb(255 255 255 / 0.72);
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, rgb(47 84 255 / 0.28), rgb(13 21 32 / 0.1), rgb(0 170 220 / 0.24), transparent) 1;
+}
+
+/* --- Type ----------------------------------------------------------------------------- */
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--script-ink);
+  margin-bottom: 6px;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--script);
+  box-shadow: 0 0 0 3px rgb(47 84 255 / 0.14), 0 0 12px 2px rgb(47 84 255 / 0.45);
+}
+
+.hero h1 {
+  letter-spacing: -0.024em;
+  font-weight: 600;
+}
+
+.block-head h2,
+.atk-head h2,
+.replay-head h2 {
+  font-size: var(--t-30);
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+
+.block-head p,
+.atk-head p,
+.replay-head .sub {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: 62ch;
+}
+
+/* Body text at 16px or more; notes at 15px with full contrast. */
+.res-what,
+.check-d,
+.tile-d,
+.atk-rule,
+.qa-grid .caveat,
+.step-body p {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.results-note,
+.cannot-foot,
+.atk-src,
+.atk-foot,
+.foot {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.results-h {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+/* --- Glass cards with a hairline gradient rim -------------------------------------------- */
+
+.rule-card,
+.tile,
+.atk-tile,
+.qa-grid article,
+.pos-card,
+.cockpit {
+  border: 1px solid transparent;
+  background: var(--glass) padding-box, var(--hair) border-box;
+  box-shadow: var(--lift);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.rule-card,
+.tile,
+.atk-tile {
+  transition-property: transform, box-shadow;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease);
+}
+
+.rule-card:hover,
+.tile:hover,
+.atk-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--lift-hover);
+  border-color: transparent;
+}
+
+/* The cockpit carries the page's main light. */
+.hero {
+  position: relative;
+}
+
+.hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hero::after {
+  display: block;
+  content: "";
+  position: absolute;
+  z-index: 0;
+  right: 0;
+  top: -6%;
+  width: 62%;
+  height: 92%;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side, rgb(47 84 255 / 0.2), transparent),
+    radial-gradient(closest-side at 70% 70%, rgb(0 170 220 / 0.14), transparent);
+  filter: blur(24px);
+}
+
+.cockpit {
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgb(47 84 255 / 0.06), 0 30px 80px -34px rgb(47 84 255 / 0.45), 0 8px 24px -12px rgb(13 21 32 / 0.12);
+}
+
+/* Hero results: a glass panel, figures with a slow shine. */
+.results {
+  padding: 18px 22px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-xl);
+  background: var(--glass) padding-box, var(--hair) border-box;
+  box-shadow: var(--lift);
+}
+
+.results-list li:last-child {
+  border-bottom: 0;
+}
+
+.res-num.gain {
+  background: linear-gradient(100deg, var(--gain) 0 42%, #14a866 50%, var(--gain) 58% 100%);
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shine 7s ease-in-out infinite;
+}
+
+.res-num.gain > * {
+  -webkit-text-fill-color: currentColor;
+}
+
+@keyframes shine {
+  0%,
+  55% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0 0;
+  }
+}
+
+.disclose {
+  padding: 12px 16px;
+  border-left: 0;
+  border-radius: var(--r-lg);
+  background: linear-gradient(90deg, rgb(229 154 26 / 0.12), rgb(229 154 26 / 0.03));
+  box-shadow: inset 2px 0 0 var(--agent-mark);
+  color: var(--text-1);
+}
+
+/* --- Buttons ---------------------------------------------------------------------------- */
+
+.btn-primary {
+  background: linear-gradient(180deg, #223044, #0d1520);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 1px 2px rgb(13 21 32 / 0.2), 0 10px 24px -10px rgb(47 84 255 / 0.55);
+  transition-property: transform, box-shadow, background-color;
+  transition-duration: 150ms;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2a3a52, #121c2a);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 0 0 1px rgb(47 84 255 / 0.25), 0 14px 30px -10px rgb(47 84 255 / 0.65);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-outline:active {
+  transform: scale(0.97);
+}
+
+.btn-outline {
+  border: 1px solid transparent;
+  background: linear-gradient(#fff, #fff) padding-box, var(--hair) border-box;
+  box-shadow: 0 1px 2px rgb(13 21 32 / 0.05);
+  transition-property: transform, box-shadow;
+  transition-duration: 150ms;
+}
+
+.btn-outline:hover {
+  background: linear-gradient(#fff, #fff) padding-box, var(--hair) border-box;
+  box-shadow: 0 0 0 1px rgb(47 84 255 / 0.16), 0 10px 22px -12px rgb(47 84 255 / 0.4);
+}
+
+/* --- What the agent cannot do: one screen of rule cards ------------------------------------- */
+
+.block#limits {
+  gap: var(--s-5);
+}
+
+.rules-head {
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--s-7);
+  align-items: start;
+}
+
+.rules-head > * {
+  grid-column: 1;
+}
+
+.rules-head .one-key {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  align-self: end;
+  margin: 0;
+  max-width: none;
+  padding: 14px 18px;
+  border-left: 0;
+  border-radius: var(--r-lg);
+  background: linear-gradient(90deg, rgb(229 154 26 / 0.12), rgb(229 154 26 / 0.03));
+  box-shadow: inset 2px 0 0 var(--agent-mark);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.rule-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.rule-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100%;
+  padding: 16px 16px 10px;
+  border-radius: var(--r-lg);
+}
+
+.rule-card::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--script), transparent);
+  opacity: 0.55;
+}
+
+.rule-tag {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.rule-fig {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--script-ink);
+}
+
+.rule-fig small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+.rule-line {
+  flex-grow: 1;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--text-1);
+  text-wrap: pretty;
+}
+
+.rule-now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-1);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.rule-now::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 8px 1px rgb(11 122 75 / 0.5);
+  transform: translateY(-1px);
+}
+
+.rule-more {
+  font-size: 0.9375rem;
+}
+
+.rule-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+  justify-content: flex-start;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--action);
+}
+
+.rule-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.rule-more summary::after {
+  content: "+";
+  order: -1;
+  font-family: var(--mono);
+  font-weight: 500;
+}
+
+.rule-more[open] summary::after {
+  content: "−";
+}
+
+.rule-refused {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--breach-soft);
+  color: var(--breach);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rule-say {
+  margin: 4px 0 8px;
+  line-height: 1.5;
+  color: var(--text-1);
+  text-wrap: pretty;
+}
+
+.rule-more .cannot-test {
+  font-size: 0.875rem;
+  margin-bottom: 6px;
+}
+
+/* Soft light behind the main sections, like the reference's blooms but on white. */
+#limits,
+#break,
+#proof-cards {
+  position: relative;
+  isolation: isolate;
+}
+
+#limits::before,
+#break::before,
+#proof-cards::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: -80px;
+  width: 60%;
+  height: 420px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(47 84 255 / 0.1), transparent);
+}
+
+#break::before {
+  left: auto;
+  right: 0;
+  background: radial-gradient(closest-side, rgb(0 170 220 / 0.1), transparent);
+}
+
+/* --- Other blocks ---------------------------------------------------------------------------- */
+
+.qa-grid article {
+  padding: var(--s-5) var(--s-6);
+  gap: 10px;
+}
+
+.qa-grid .caveat {
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, rgb(229 154 26 / 0.1), rgb(229 154 26 / 0.02));
+  box-shadow: inset 2px 0 0 var(--agent-mark);
+  font-weight: 400;
+  color: var(--text-1);
+}
+
+.qa-grid h3 {
+  font-size: 1.1875rem;
+  letter-spacing: -0.01em;
+}
+
+.tile-fig {
+  letter-spacing: -0.015em;
+  color: var(--text-1);
+}
+
+.proof-figs .tile-fig {
+  background: linear-gradient(100deg, var(--text-1) 30%, var(--script-ink));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.proof-figs .tile-fig {
+  -webkit-text-fill-color: transparent;
+}
+
+.proof-figs .tile-also {
+  -webkit-text-fill-color: var(--text-2);
+}
+
+.atk-n {
+  text-shadow: 0 0 18px rgb(47 84 255 / 0.35);
+}
+
+.check-list {
+  border-top: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.check-list a {
+  padding: 14px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--r-lg);
+  background: var(--glass) padding-box, linear-gradient(90deg, var(--line-1), var(--line-1)) border-box;
+  transition-property: box-shadow, background;
+  transition-duration: 150ms;
+}
+
+.check-list a:hover {
+  background: var(--glass) padding-box, var(--hair) border-box;
+  box-shadow: var(--lift-hover);
+}
+
+/* --- Width steps ------------------------------------------------------------------------------ */
+
+@media (max-width: 1180px) {
+  .rule-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .rules-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rules-head .one-key {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .rule-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .rule-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .rule-card {
+    padding: 14px 14px 8px;
+  }
+  .results {
+    padding: 14px 14px 12px;
+  }
+  .check-list a {
+    padding: 12px 14px;
+  }
+  .app::before {
+    height: 900px;
+    background-size: 32px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .res-num.gain {
+    animation: none;
+    background-position: 100% 0;
+  }
+  .rule-card,
+  .tile,
+  .atk-tile,
+  .btn-primary,
+  .btn-outline {
+    transition: none;
+  }
+  .rule-card:hover,
+  .tile:hover,
+  .atk-tile:hover,
+  .btn-primary:hover:not(:disabled),
+  .btn-primary:active:not(:disabled),
+  .btn-outline:active {
+    transform: none;
+  }
+}
+
+/* Phone: a rule card's name and figure share one line. */
+@media (max-width: 640px) {
+  .rule-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 6px;
+    align-items: baseline;
+  }
+  .rule-card > :not(.rule-tag):not(.rule-fig) {
+    grid-column: 1 / -1;
+  }
+  .rule-fig {
+    font-size: 1.1875rem;
+    text-align: right;
+  }
+  .rule-now {
+    padding-top: 6px;
+  }
+}
+
+/* The replay strip sits on one glass panel. */
+.steps-c1 {
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--r-xl);
+  background: var(--glass) padding-box, var(--hair) border-box;
+  box-shadow: var(--lift);
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .steps-c1 {
+    padding: 0 14px;
+  }
+}
+
+/* An opened rule's full wording floats under its card, so the grid keeps its shape. */
+.rule-card:has(.rule-more[open]) {
+  z-index: 5;
+}
+
+.rule-more {
+  position: relative;
+}
+
+.rule-pop {
+  position: absolute;
+  z-index: 5;
+  left: -17px;
+  right: -17px;
+  top: calc(100% + 4px);
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-lg);
+  background: linear-gradient(#fff, #fff) padding-box, var(--hair) border-box;
+  box-shadow: 0 24px 40px -18px rgb(28 48 140 / 0.35), 0 2px 6px rgb(13 21 32 / 0.06);
+}
+
+.rule-pop .rule-say {
+  margin-top: 0;
+}
+
+@media (max-width: 640px) {
+  .rule-pop {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+
+.hero-copy > .eyebrow {
+  margin-bottom: -8px;
+}
+
+/* The vault ring and its gates glow faintly, like the reference's orbits. */
+.cockpit-svg .fence {
+  filter: drop-shadow(0 0 5px rgb(47 84 255 / 0.45)) drop-shadow(0 0 16px rgb(47 84 255 / 0.2));
+}
+
+.cockpit-svg .gate-bar {
+  filter: drop-shadow(0 0 4px rgb(47 84 255 / 0.5));
+}
+
+@media (max-width: 640px) {
+  .atk-tiles {
+    gap: 8px;
+  }
+  .atk-tile {
+    padding: 12px 14px;
+    gap: 4px;
+  }
+}

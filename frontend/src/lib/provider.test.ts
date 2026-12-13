@@ -1,32 +1,49 @@
 import { describe, expect, it } from "vitest";
 import { KoiosProvider } from "@meshsdk/core";
-import { PACING, providerKind, proxyMissing, quotaHitAt, selectProvider, steady, tierLimit, transient } from "./provider";
+import { blockfrostProvider, failover, koiosProvider, PACING, proxyMissing, quotaHitAt, steady, tierLimit, transient } from "./provider";
 
-describe("provider selection", () => {
-  it("defaults to koios, with or without a key", () => {
-    expect(selectProvider({}).kind).toBe("koios");
-    expect(selectProvider({ PROVIDER: "koios", PROVIDER_KEY: "k" }).kind).toBe("koios");
-  });
-  it("sends no Authorization header to Koios without a key", () => {
-    const inner = selectProvider({}).provider as unknown as { _axiosInstance: { defaults: { baseURL: string; headers: Record<string, unknown> & { common: Record<string, string> } } } };
-    expect(inner._axiosInstance.defaults.baseURL).toContain("preprod.koios.rest");
+describe("koios first, blockfrost as fallback", () => {
+  type Inner = { _axiosInstance: { defaults: { baseURL: string; adapter: unknown; headers: Record<string, unknown> & { common: Record<string, string> } } } };
+  const ok = (config: unknown, data: unknown) => Promise.resolve({ data, status: 200, statusText: "OK", headers: {}, config });
+  const spent = (config: unknown) => Promise.reject(Object.assign(new Error("HTTP 429"), { config, response: { status: 429, headers: {}, data: "Exceeded Tier Limit" }, isAxiosError: true }));
+
+  it("reads Koios through the page's proxy, with no key", () => {
+    const inner = koiosProvider() as unknown as Inner;
+    expect(inner._axiosInstance.defaults.baseURL).toContain("/koios/api/v1");
     const h = inner._axiosInstance.defaults.headers;
     expect(h.Authorization ?? h.common.Authorization).toBeUndefined();
   });
-  it("selects blockfrost with a key", () => {
-    expect(selectProvider({ PROVIDER: "Blockfrost", PROVIDER_KEY: "preprodabc" }).kind).toBe("blockfrost");
+  it("reads Blockfrost through the page's proxy, with no key in the page", () => {
+    const inner = blockfrostProvider() as unknown as Inner;
+    expect(inner._axiosInstance.defaults.baseURL).toMatch(/\/blockfrost$/);
+    expect(inner._axiosInstance.defaults.headers.common.project_id).toBeUndefined();
   });
-  it("accepts a custom Blockfrost base URL with the key as project id", () => {
-    const r = selectProvider({ PROVIDER: "blockfrost", PROVIDER_KEY: "k", PROVIDER_URL: "https://cardano-preprod.blockfrost-m1.dmtr.host/" });
-    expect(r.kind).toBe("blockfrost");
-    const inner = r.provider as unknown as { _axiosInstance: { defaults: { baseURL: string; headers: { common: Record<string, string> } } } };
-    expect(inner._axiosInstance.defaults.baseURL).toBe("https://cardano-preprod.blockfrost-m1.dmtr.host");
-    expect(inner._axiosInstance.defaults.headers.common.project_id).toBe("k");
+  it("stays on Koios without a fallback", () => {
+    const k = koiosProvider();
+    expect(failover(k, null).provider).toBe(k);
   });
-  it("rejects blockfrost without a key and unknown names", () => {
-    expect(() => selectProvider({ PROVIDER: "blockfrost" })).toThrow(/key/);
-    expect(() => selectProvider({ PROVIDER: "blockfrost", PROVIDER_KEY: "k", PROVIDER_URL: "ftp://x" })).toThrow(/http/);
-    expect(() => providerKind("maestro")).toThrow(/Unknown PROVIDER/);
+  it("switches to Blockfrost once Koios's free limit is spent, and resends the call", async () => {
+    PACING.baseMs = 1;
+    const k = koiosProvider();
+    const b = blockfrostProvider();
+    (k as unknown as Inner)._axiosInstance.defaults.adapter = spent;
+    let bf = 0;
+    (b as unknown as Inner)._axiosInstance.defaults.adapter = (config: unknown) => (bf++, ok(config, { slot: 42, hash: "h", epoch: 1, height: 9 }));
+    const seen: string[] = [];
+    const info = failover(k, b, (kind) => seen.push(kind));
+    expect(info.kind).toBe("koios");
+    await info.provider.fetchBlockInfo("h").catch(() => undefined);
+    expect(info.kind).toBe("blockfrost");
+    expect(seen).toEqual(["blockfrost"]);
+    expect(bf).toBeGreaterThan(0);
+  });
+  it("does not switch on an ordinary refusal", async () => {
+    const k = koiosProvider();
+    const b = blockfrostProvider();
+    (k as unknown as Inner)._axiosInstance.defaults.adapter = (config: unknown) => Promise.reject(Object.assign(new Error("HTTP 400"), { config, response: { status: 400, headers: {}, data: "bad" }, isAxiosError: true }));
+    const info = failover(k, b);
+    await expect(info.provider.fetchBlockInfo("h")).rejects.toBeDefined();
+    expect(info.kind).toBe("koios");
   });
 });
 
@@ -37,7 +54,7 @@ describe("provider pacing", () => {
 
   it("does not retry a used-up Koios tier, and holds further requests unsent", async () => {
     PACING.baseMs = 1;
-    const p = selectProvider({});
+    const p = { provider: koiosProvider() };
     const inner = p.provider as unknown as Inner;
     let calls = 0;
     inner._axiosInstance.defaults.adapter = (config: unknown) => (calls++, answer(config, 429, "Exceeded Tier Limit, count was 5111"));
@@ -51,7 +68,7 @@ describe("provider pacing", () => {
 
   it("retries a throttled request with backoff, then succeeds", async () => {
     PACING.baseMs = 1;
-    const inner = selectProvider({}).provider as unknown as Inner;
+    const inner = koiosProvider() as unknown as Inner;
     let calls = 0;
     inner._axiosInstance.defaults.adapter = (config: unknown) => answer(config, ++calls <= 2 ? 429 : 200);
     const r = await inner._axiosInstance.get("tip");
@@ -61,7 +78,7 @@ describe("provider pacing", () => {
 
   it("gives up after the retry budget and passes the error on", async () => {
     PACING.baseMs = 1;
-    const inner = selectProvider({}).provider as unknown as Inner;
+    const inner = koiosProvider() as unknown as Inner;
     let calls = 0;
     inner._axiosInstance.defaults.adapter = (config: unknown) => (calls++, answer(config, 429));
     await expect(inner._axiosInstance.get("tip")).rejects.toThrow(/429/);
@@ -70,7 +87,7 @@ describe("provider pacing", () => {
 
   it("does not retry a request the server refused for good", async () => {
     PACING.baseMs = 1;
-    const inner = selectProvider({}).provider as unknown as Inner;
+    const inner = koiosProvider() as unknown as Inner;
     let calls = 0;
     inner._axiosInstance.defaults.adapter = (config: unknown) => (calls++, answer(config, 400));
     await expect(inner._axiosInstance.get("tip")).rejects.toThrow(/400/);
@@ -88,7 +105,7 @@ describe("provider pacing", () => {
   });
 
   it("keeps at most two requests in flight", async () => {
-    const inner = selectProvider({}).provider as unknown as Inner;
+    const inner = koiosProvider() as unknown as Inner;
     let now = 0;
     let peak = 0;
     inner._axiosInstance.defaults.adapter = async (config: unknown) => {

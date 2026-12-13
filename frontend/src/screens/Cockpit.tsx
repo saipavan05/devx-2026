@@ -46,8 +46,21 @@ const PILL: Record<Pill["venue"], Record<Pill["where"], { x: number; y: number }
   book: { out: { x: C.x + 118, y: H - 42 }, back: { x: C.x, y: C.y + 104 } },
 };
 
+/** Where a spoke starts (just outside the core) and ends (at the node's edge). */
+function spoke(k: keyof typeof NODE) {
+  const n = NODE[k];
+  const dx = n.x - C.x;
+  const dy = n.y - C.y;
+  const len = Math.hypot(dx, dy);
+  const end = k === "you" || k === "book" ? 26 : 76;
+  return { x0: C.x + (dx / len) * 72, y0: C.y + (dy / len) * 72, x1: n.x - (dx / len) * end, y1: n.y - (dy / len) * end };
+}
+
+/** Value moving along a spoke: out from the vault to a venue, or back in. */
+type Flow = { k: keyof typeof NODE; dir: "out" | "in" };
+
 type Tx = { label: string; hash: string; block?: number };
-type Step = { title: string; text: string; txs: Tx[]; core: Value; gates: Gates; pills: Pill[]; lit: ("minswap" | "sundae" | "book" | "you")[] };
+type Step = { title: string; text: string; txs: Tx[]; core: Value; gates: Gates; pills: Pill[]; lit: ("minswap" | "sundae" | "book" | "you")[]; flows: Flow[] };
 
 const adaTok = (o: Value) =>
   o.token > 0n && o.lovelace > 3_000_000n ? `${units(o.lovelace, 2)} ADA + ${units(o.token, 2)} tUSD` : o.token > 0n ? `${units(o.token, 2)} tUSD` : `${units(o.lovelace, 2)} ADA`;
@@ -68,6 +81,7 @@ function replaySteps(c: Cycle): Step[] {
       gates: { you: "open", venues: "open", book: "open" },
       pills: [],
       lit: [],
+      flows: [],
     },
     {
       title: "The agent opens a trade",
@@ -77,6 +91,7 @@ function replaySteps(c: Cycle): Step[] {
       gates: { you: "closed", venues: "open", book: "open" },
       pills: [...pill("sundae", c.legs.sundae, "out", "agent"), ...pill("minswap", c.legs.minswap, "out", "agent")],
       lit: ["minswap", "sundae"],
+      flows: [{ k: "minswap", dir: "out" }, { k: "sundae", dir: "out" }],
     },
     {
       title: "Both venues fill",
@@ -86,6 +101,7 @@ function replaySteps(c: Cycle): Step[] {
       gates: { you: "closed", venues: "open", book: "open" },
       pills: [...pill("sundae", c.returned.sundae, "back", "gain"), ...pill("minswap", c.returned.minswap, "back", "gain")],
       lit: ["minswap", "sundae"],
+      flows: [{ k: "minswap", dir: "in" }, { k: "sundae", dir: "in" }],
     },
     {
       title: `Settled: ${sig(f2.lovelace, "ADA")}, ${sig(f2.token, "tUSD")}`,
@@ -95,6 +111,7 @@ function replaySteps(c: Cycle): Step[] {
       gates: { you: "open", venues: "closed", book: "open" },
       pills: [],
       lit: ["you"],
+      flows: [],
     },
     {
       title: `Order-book arbitrage: ${sig(f1, "ADA")}`,
@@ -104,6 +121,7 @@ function replaySteps(c: Cycle): Step[] {
       gates: { you: "open", venues: "closed", book: "open" },
       pills: [{ id: "arb", venue: "book", where: "back", text: sig(f1, "ADA"), tone: "gain" }],
       lit: ["book"],
+      flows: [{ k: "book", dir: "in" }],
     },
   ];
 }
@@ -128,7 +146,7 @@ export function Cockpit({ live }: { live: Live }) {
       setPlaying(false);
       return;
     }
-    const t = setTimeout(() => setStep(step + 1), 4200);
+    const t = setTimeout(() => setStep(step + 1), 5600);
     return () => clearTimeout(t);
   }, [step, playing, steps]);
 
@@ -151,6 +169,9 @@ export function Cockpit({ live }: { live: Live }) {
   }));
   const pills = cur ? cur.pills : livePills;
   const lit = cur ? cur.lit : livePills.length ? (["minswap", "sundae"] as const) : [];
+  // Pulses follow what each step's transactions did: orders out, proceeds back. Live,
+  // they show only orders the vault has out now.
+  const flows: Flow[] = cur ? cur.flows : livePills.map((p) => ({ k: p.venue, dir: "out" }));
   // The agent moves only in the replay; live, the page shows where it may act, not that it is acting.
   const agentStill = !cur;
 
@@ -174,15 +195,38 @@ export function Cockpit({ live }: { live: Live }) {
 
           {/* Spokes: from the pool, through the line, to whoever is outside. */}
           {(["you", "minswap", "sundae", "book"] as const).map((k) => {
-            const n = NODE[k];
-            const dx = n.x - C.x;
-            const dy = n.y - C.y;
-            const len = Math.hypot(dx, dy);
-            const x0 = C.x + (dx / len) * 72;
-            const y0 = C.y + (dy / len) * 72;
+            const e = spoke(k);
             const g = k === "you" ? gates.you : k === "book" ? gates.book : gates.venues;
-            return <line key={k} x1={x0} y1={y0} x2={n.x - (dx / len) * (k === "you" || k === "book" ? 26 : 76)} y2={n.y - (dy / len) * (k === "you" || k === "book" ? 26 : 76)} className={`spoke spoke-${g}${(lit as readonly string[]).includes(k) ? " spoke-lit" : ""}`} />;
+            return <line key={k} x1={e.x0} y1={e.y0} x2={e.x1} y2={e.y1} className={`spoke spoke-${g}${(lit as readonly string[]).includes(k) ? " spoke-lit" : ""}`} />;
           })}
+
+          {/* Value pulses: two soft lights per flow, along the spoke, through the gate. */}
+          {!reduce &&
+            flows.map((f) => {
+              const e = spoke(f.k);
+              const [a, b] = f.dir === "out" ? [[e.x0, e.y0], [e.x1, e.y1]] : [[e.x1, e.y1], [e.x0, e.y0]];
+              const vars = { "--x0": `${a![0]}px`, "--y0": `${a![1]}px`, "--x1": `${b![0]}px`, "--y1": `${b![1]}px` } as CSSProperties;
+              return (
+                <g key={`${step}-${f.k}-${f.dir}`} className={`fx-flow fx-flow-${f.dir}`} style={vars}>
+                  {[0, 1].map((i) => (
+                    <g key={i}>
+                      <circle r={11} className="fx-pulse fx-pulse-halo" style={{ animationDelay: `${i * 1.05}s` }} />
+                      <circle r={5.5} className="fx-pulse" style={{ animationDelay: `${i * 1.05}s` }} />
+                    </g>
+                  ))}
+                </g>
+              );
+            })}
+
+          {/* A soft light in the pool; it swells when a step changes what the vault holds. */}
+          <defs>
+            <radialGradient id="fx-bloom">
+              <stop offset="0" stopColor="rgb(47 84 255)" stopOpacity="0.22" />
+              <stop offset="0.55" stopColor="rgb(0 170 220)" stopOpacity="0.08" />
+              <stop offset="1" stopColor="rgb(0 170 220)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <circle key={`bloom-${step ?? "live"}`} cx={C.x} cy={C.y} r={150} fill="url(#fx-bloom)" className="fx-bloom" />
 
           {/* The script: one line around the pool. */}
           <motion.circle
@@ -193,8 +237,9 @@ export function Cockpit({ live }: { live: Live }) {
             initial={reduce ? false : { pathLength: 0, rotate: -90 }}
             animate={{ pathLength: 1, rotate: -90 }}
             style={{ transformOrigin: `${C.x}px ${C.y}px` }}
-            transition={{ duration: 1.4, ease: [0.65, 0, 0.35, 1] }}
+            transition={{ duration: 2.2, ease: [0.33, 0, 0.2, 1] }}
           />
+
 
           {s && (
             <g className="ring-text">
@@ -237,7 +282,7 @@ export function Cockpit({ live }: { live: Live }) {
                   className="gate-bar"
                   initial={false}
                   animate={{ scaleX: state === "open" ? 0 : 1, opacity: state === "open" ? 0 : 1 }}
-                  transition={{ duration: reduce ? 0 : 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: reduce ? 0 : 0.9, ease: [0.22, 1, 0.36, 1] }}
                 />
               </g>
             );
@@ -300,10 +345,10 @@ export function Cockpit({ live }: { live: Live }) {
                 key={p.id + p.where}
                 className={`pill pill-${p.tone}`}
                 style={{ ...at(pos.x, pos.y), x: "-50%", y: "-50%" }}
-                initial={reduce ? false : { opacity: 0, scale: 0.8 }}
+                initial={reduce ? false : { opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.15 } }}
-                transition={{ type: "spring", stiffness: 260, damping: 24 }}
+                exit={{ opacity: 0, transition: { duration: 0.5 } }}
+                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
               >
                 {p.text}
               </motion.span>
@@ -463,9 +508,9 @@ function Replay({
         </p>
       </div>
       <div className="replay-ctl">
-        <div className="replay-dots" role="group" aria-label="Replay steps">
+        <div className={`replay-dots${playing ? " is-playing" : ""}`} role="group" aria-label="Replay steps">
           {steps.map((x, i) => (
-            <button key={i} type="button" aria-label={`Step ${i + 1}: ${x.title}`} aria-current={i === step ? "step" : undefined} onClick={() => onStep(i)} />
+            <button key={i} type="button" className={i < step ? "done" : undefined} aria-label={`Step ${i + 1}: ${x.title}`} aria-current={i === step ? "step" : undefined} onClick={() => onStep(i)} />
           ))}
         </div>
         <button type="button" className="btn btn-quiet" onClick={() => onStep(Math.max(0, step - 1))} disabled={step === 0}>

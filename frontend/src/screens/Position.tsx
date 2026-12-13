@@ -35,6 +35,7 @@ export function Position({ live, wallet, onConnect }: { live: Live; wallet: Conn
   return (
     <section className="block position" id="share" aria-labelledby="pos-title">
       <div className="block-head">
+        <span className="eyebrow">Shares</span>
         <h2 id="pos-title">Your share of the pool</h2>
         <p>Deposits and withdrawals are in kind: both assets, in the vault's current mix, like liquidity shares on a DEX. Rounding favours the vault.</p>
       </div>

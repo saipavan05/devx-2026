@@ -1,0 +1,382 @@
+/* Motion layer: motion with meaning, in the white theme. Loaded after r6.css.
+   Calm by design: one slow ambient motion at a time (the agent's orbit round the
+   vault; the aurora drifts too slowly to read as motion), rim sweep on hover only,
+   no idle ring light, slower replay pulses, reveals and count-ups.
+   Everything here moves only transform and opacity, except the cursor light and
+   the rim sweep, which repaint a card's background and never change layout.
+   Under prefers-reduced-motion the whole layer is still (see the end). */
+
+@property --fx-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  --fx-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fx-blue: 47 84 255;
+  --fx-cyan: 0 170 220;
+  --fx-mint: 20 168 102;
+}
+
+/* --- Aurora: three pale lights that drift behind the page ------------------------------ */
+
+.app::after {
+  content: "";
+  position: fixed;
+  inset: -25vmax;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(34vmax 26vmax at 30% 30%, rgb(var(--fx-blue) / 0.10), transparent 70%),
+    radial-gradient(30vmax 24vmax at 72% 38%, rgb(var(--fx-cyan) / 0.09), transparent 70%),
+    radial-gradient(26vmax 20vmax at 52% 70%, rgb(124 92 255 / 0.06), transparent 70%),
+    radial-gradient(22vmax 18vmax at 20% 72%, rgb(var(--fx-mint) / 0.05), transparent 70%);
+  animation: fx-drift 92s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes fx-drift {
+  0% {
+    transform: translate3d(-3vmax, -2vmax, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(2vmax, 1vmax, 0) rotate(8deg) scale(1.06);
+  }
+  100% {
+    transform: translate3d(4vmax, -1vmax, 0) rotate(-6deg) scale(1.02);
+  }
+}
+
+/* --- Hero type: larger, tighter, one ink sweep on the claim ---------------------------- */
+
+.hero h1 {
+  font-size: clamp(2.2rem, 1rem + 2.1vw, 2.95rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.034em;
+  max-width: 20ch;
+}
+
+.h1-ink {
+  background: linear-gradient(100deg, rgb(var(--fx-blue)) 0%, #1a3bd6 35%, rgb(var(--fx-cyan)) 70%, rgb(var(--fx-blue)) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.eyebrow,
+.rule-tag,
+.results-h {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "ss01", "tnum";
+}
+
+/* --- Rim sweep: a slow, faint light round a key panel, only while the cursor is on it --- */
+
+.results,
+.proof-figs .tile {
+  background:
+    var(--glass) padding-box,
+    conic-gradient(from var(--fx-a), transparent 0 62%, rgb(var(--fx-blue) / 0.32) 74%, rgb(var(--fx-cyan) / 0.26) 80%, transparent 88% 100%) border-box,
+    var(--hair) border-box;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .results:hover,
+  .proof-figs .tile:hover {
+    animation: fx-rim 27s linear infinite;
+  }
+}
+
+@keyframes fx-rim {
+  to {
+    --fx-a: 360deg;
+  }
+}
+
+/* --- Cursor light on glass cards (custom properties set by usePointerFx) -------------- */
+
+.rule-card,
+.tile,
+.qa-grid > article,
+.atk-tile,
+.check-list a,
+.pos-card {
+  background:
+    radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--fx-blue) / 0.05), transparent 70%) padding-box,
+    var(--glass) padding-box,
+    radial-gradient(220px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--fx-blue) / 0.35), transparent 70%) border-box,
+    var(--hair) border-box;
+}
+
+.results,
+.proof-figs .tile {
+  background:
+    radial-gradient(320px circle at var(--mx, -400px) var(--my, -400px), rgb(var(--fx-blue) / 0.05), transparent 70%) padding-box,
+    var(--glass) padding-box,
+    conic-gradient(from var(--fx-a), transparent 0 62%, rgb(var(--fx-blue) / 0.32) 74%, rgb(var(--fx-cyan) / 0.26) 80%, transparent 88% 100%) border-box,
+    var(--hair) border-box;
+}
+
+/* --- Primary buttons: a quiet lift on hover, no lean ---------------------------------- */
+
+.btn-primary,
+.btn-replay {
+  transition-property: transform, box-shadow, background-color;
+  transition-duration: 400ms;
+  transition-timing-function: var(--fx-ease);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* --- Scroll reveals (set by useReveal on elements below the fold only) ---------------- */
+
+[data-fx="wait"] {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+[data-fx="in"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 600ms var(--fx-ease),
+    transform 700ms var(--fx-ease);
+  transition-delay: calc(var(--fx-i, 0) * 80ms);
+}
+
+/* --- Count-up figures hold their width while counting -------------------------------- */
+
+.fx-count {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* --- Vault ring: value pulses and pool light (replay only) ---------------------------- */
+
+.fx-pulse.fx-pulse-halo {
+  fill: rgb(var(--fx-blue) / 0.18);
+  stroke: none;
+}
+
+.fx-flow-in .fx-pulse.fx-pulse-halo {
+  fill: rgb(var(--fx-mint) / 0.2);
+}
+
+.fx-pulse {
+  fill: #fff;
+  stroke: rgb(var(--fx-blue));
+  stroke-width: 2;
+  opacity: 0;
+  transform: translate(var(--x0), var(--y0));
+  animation: fx-pulse 2.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.fx-flow-in .fx-pulse {
+  stroke: var(--gain);
+}
+
+@keyframes fx-pulse {
+  0% {
+    opacity: 0;
+    transform: translate(var(--x0), var(--y0)) scale(0.6);
+  }
+  22% {
+    opacity: 0.9;
+  }
+  78% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x1), var(--y1)) scale(1);
+  }
+}
+
+.fx-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-bloom 1.8s var(--fx-ease) both;
+}
+
+@keyframes fx-bloom {
+  from {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --- Replay steps: done steps stay lit, the current one rings while it plays ----------- */
+
+.replay-dots button {
+  position: relative;
+}
+
+.replay-dots button.done::before {
+  background: var(--script);
+}
+
+.replay-dots.is-playing button[aria-current="step"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--agent-mark);
+  animation: fx-ring 2.4s var(--fx-ease) infinite;
+}
+
+@keyframes fx-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+/* Steps in the trade replay light up in turn; the step number glows as it lights. */
+.step .step-n {
+  transition: box-shadow 800ms var(--fx-ease);
+}
+
+.step.is-lit .step-n {
+  box-shadow: 0 0 0 4px rgb(var(--fx-blue) / 0.1), 0 0 16px 2px rgb(var(--fx-blue) / 0.35);
+}
+
+.step[aria-current="step"] .step-n {
+  box-shadow: 0 0 0 5px rgb(var(--fx-blue) / 0.14), 0 0 22px 4px rgb(var(--fx-blue) / 0.5);
+}
+
+/* --- Small fixes ---------------------------------------------------------------------- */
+
+.rule-refused b {
+  font-weight: 700;
+  margin-right: 0.3em;
+}
+
+/* A failed read in the replay: one compact line, the error itself in the tooltip. */
+.fx-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 6px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(229 154 26 / 0.35);
+  background: linear-gradient(90deg, rgb(229 154 26 / 0.12), rgb(255 255 255 / 0.7));
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--text-1);
+}
+
+.fx-note-k {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(229 154 26 / 0.2);
+  color: #6b4200;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.fx-note .link-btn {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .fx-note {
+    border-radius: var(--r-lg);
+  }
+
+  .hero h1 {
+    font-size: clamp(2rem, 8.4vw, 2.5rem);
+  }
+}
+
+/* --- Reduced motion: everything still and visible ------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .app::after,
+  .results,
+  .results:hover,
+  .proof-figs .tile,
+  .proof-figs .tile:hover,
+  .fx-bloom,
+  .fx-pulse,
+  .replay-dots.is-playing button[aria-current="step"]::after {
+    animation: none !important;
+  }
+
+  .fx-flow {
+    display: none;
+  }
+
+  [data-fx] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  [data-fx] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .app::after {
+    display: none;
+  }
+}
+
+/* --- Calmer motion elsewhere ------------------------------------------------------- */
+
+/* The agent circles the vault once every two minutes, and holds still while a replay plays. */
+.orbit,
+.agent {
+  animation-duration: 120s;
+}
+
+.cockpit.is-replay .orbit,
+.cockpit.is-replay .agent {
+  animation-play-state: paused;
+}
+
+/* Lit spokes no longer march; the replay's pulses carry the movement. */
+.spoke-lit {
+  animation: none;
+}
+
+/* The gain figures stay still (no shine). */
+.res-num.gain {
+  animation: none;
+}
+
+.beam::after {
+  animation-duration: 21s;
+}

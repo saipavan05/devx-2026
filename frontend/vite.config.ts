@@ -1,5 +1,5 @@
 /// <reference types="vitest" />
-import { defineConfig, type Plugin, type ProxyOptions } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import { existsSync, mkdirSync, copyFileSync, readFileSync } from "node:fs";
@@ -62,13 +62,30 @@ const koios = {
   },
 };
 
-export default defineConfig(() => {
-  const proxy = koios as unknown as Record<string, ProxyOptions>;
+// The Blockfrost fallback. BLOCKFROST_KEY and BLOCKFROST_URL are read here, on
+// the server, and never reach the page: the proxy adds the project id to each
+// request. The page learns only whether a fallback exists (__HAS_BLOCKFROST__).
+function blockfrost(key: string, url: string) {
+  return {
+    "/blockfrost": {
+      target: url,
+      changeOrigin: true,
+      rewrite: (p: string) => p.replace(/^\/blockfrost/, ""),
+      headers: { project_id: key },
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, __dirname, "");
+  const bfKey = (env.BLOCKFROST_KEY ?? "").trim();
+  const bfUrl = (env.BLOCKFROST_URL ?? "").trim().replace(/\/+$/, "") || "https://cardano-preprod.blockfrost.io/api/v0";
+  const proxy = { ...koios, ...(bfKey ? blockfrost(bfKey, bfUrl) : {}) } as unknown as Record<string, ProxyOptions>;
   return {
   server: { proxy },
   preview: { proxy },
+  define: { __HAS_BLOCKFROST__: JSON.stringify(Boolean(bfKey)) },
   plugins: [react(), ...(process.env.VITEST ? [] : [nodePolyfills()]), deployments()],
-  // PROVIDER and PROVIDER_KEY reach the browser bundle; see .env.example.
   // The linked off-chain package has its own node_modules; share one Mesh copy.
   resolve: {
     alias: {
@@ -79,7 +96,8 @@ export default defineConfig(() => {
       "@contracts-library/meshjs": resolve(__dirname, "../off-chain/node_modules/@contracts-library/meshjs"),
     },
   },
-  envPrefix: ["VITE_", "PROVIDER"],
+  // Only VITE_ variables reach the page; provider keys stay on the server.
+  envPrefix: ["VITE_"],
   // strictRequires: @harmoniclabs/cbor has a CommonJS require cycle that the
   // default hoisting orders wrongly, and the built page dies on load.
   build: { chunkSizeWarningLimit: 4000, commonjsOptions: { strictRequires: true } },

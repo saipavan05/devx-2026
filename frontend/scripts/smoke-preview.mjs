@@ -6,13 +6,19 @@
 //   npm run smoke -- --no-build    check the dist/ already built
 //   SMOKE_LIVE=1 npm run smoke     let chain reads through (spends provider quota)
 //   SMOKE_QUOTA=1 npm run smoke    only the pass where /koios answers 429 "Exceeded Tier Limit"
+//                                  and the page must fall back to /blockfrost
 //   CHROME=/path/to/chrome         use another Chromium
 //
 // By default each width is loaded twice, costing no provider quota: once with
-// the /koios proxy blocked (the "chain not read" state) and once with it
-// answering 429 "Exceeded Tier Limit", as Koios does when a free quota is spent.
+// the /koios and /blockfrost proxies blocked (the "chain not read" state) and
+// once with both answering 429 "Exceeded Tier Limit", as Koios does when a free
+// quota is spent: the page must then switch to its Blockfrost fallback.
+//
+// The build and the preview server get a dummy BLOCKFROST_KEY (process env wins
+// over frontend/.env), so the fallback is configured without any real key, and
+// the smoke fails if that key turns up anywhere in dist/.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -24,6 +30,8 @@ const WIDTHS = [1440, 390];
 // blocked: no chain read lands. quota: /koios answers 429 "Exceeded Tier Limit". live: real reads.
 const MODES = process.env.SMOKE_LIVE ? ["live"] : process.env.SMOKE_QUOTA ? ["quota"] : ["blocked", "quota"];
 const DIRECT = ["*koios.rest*", "*blockfrost.io*"];
+const DUMMY_KEY = "smokeDummyBlockfrostKey7Qx9";
+const ENV = { ...process.env, BLOCKFROST_KEY: DUMMY_KEY, BLOCKFROST_URL: "" };
 const SETTLE_MS = Number(process.env.SMOKE_WAIT ?? 3000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -99,6 +107,7 @@ const probe = (width) => `JSON.stringify((() => {
     crash: !!document.querySelector(".crash"),
     replay: !!document.querySelector("#replay .steps-c1:not(.is-skel)"),
     crashText: document.querySelector(".crash-detail")?.textContent ?? "",
+    source: (() => { const e = document.querySelector(".data-src")?.cloneNode(true); e?.querySelector(".data-src-tip")?.remove(); return e?.textContent.trim() ?? ""; })(),
     scrollWidth: document.documentElement.scrollWidth,
     width: window.innerWidth,
     over: over.slice(0, 3).map((e) => tag(e) + " " + Math.round(e.getBoundingClientRect().right) + "px"),
@@ -109,15 +118,21 @@ async function main() {
   const args = process.argv.slice(2);
   if (!args.includes("--no-build")) {
     console.log("smoke: building");
-    const b = spawnSync("npm", ["run", "--silent", "build"], { cwd: root, stdio: "inherit" });
+    const b = spawnSync("npm", ["run", "--silent", "build"], { cwd: root, stdio: "inherit", env: ENV });
     if (b.status !== 0) throw new Error("npm run build failed");
   }
   if (!existsSync(join(root, "dist/index.html"))) throw new Error("dist/index.html is missing: build first");
+  // The Blockfrost key stays on the server: no built file may contain it.
+  const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  const leaks = walk(join(root, "dist")).filter((f) => readFileSync(f).includes(DUMMY_KEY));
+  if (leaks.length) throw new Error(`the Blockfrost key is in the bundle: ${leaks.join(", ")}`);
+  console.log("smoke: no Blockfrost key in dist/");
 
   const port = await freePort();
   const preview = spawn(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "preview", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], {
     cwd: root,
     stdio: "ignore",
+    env: ENV,
   });
   const base = `http://127.0.0.1:${port}/`;
   const cleanups = [() => preview.kill()];
@@ -159,9 +174,11 @@ async function main() {
     await page.send("Runtime.enable");
     await page.send("Page.enable");
     await page.send("Network.enable");
-    // The quota pass answers every /koios request itself; nothing leaves the machine.
+    // The quota pass answers every /koios and /blockfrost request itself; nothing leaves the machine.
+    let fallbackAsked = false;
     page.on((msg) => {
       if (msg.method !== "Fetch.requestPaused") return;
+      if (msg.params.request.url.includes("/blockfrost/")) fallbackAsked = true;
       page.send("Fetch.fulfillRequest", {
         requestId: msg.params.requestId,
         responseCode: 429,
@@ -172,14 +189,15 @@ async function main() {
 
     for (const mode of MODES) {
       if (mode === "live") await page.send("Network.setBlockedURLs", { urls: [] });
-      else await page.send("Network.setBlockedURLs", { urls: mode === "blocked" ? ["*/koios/*", ...DIRECT] : DIRECT });
-      if (mode === "quota") await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/koios/*" }] });
+      else await page.send("Network.setBlockedURLs", { urls: mode === "blocked" ? ["*/koios/*", "*/blockfrost/*", ...DIRECT] : DIRECT });
+      if (mode === "quota") await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/koios/*" }, { urlPattern: "*/blockfrost/*" }] });
       else await page.send("Fetch.disable");
       for (const width of WIDTHS) {
         const mobile = width < 600;
         await page.send("Emulation.setDeviceMetricsOverride", { width, height: mobile ? 844 : 900, deviceScaleFactor: 1, mobile });
         for (const route of ROUTES) {
           errors = [];
+          fallbackAsked = false;
           await page.send("Page.navigate", { url: "about:blank" });
           await page.send("Page.navigate", { url: base + route });
           await sleep(SETTLE_MS);
@@ -192,6 +210,12 @@ async function main() {
           if (p.crash) bad.push(`crash panel: ${p.crashText}`);
           // The replay is drawn from the served run record even when no chain read lands.
           if (!route && !p.replay) bad.push("the replay has no steps");
+          if (!p.source.startsWith("Data: ")) bad.push("no data-source label");
+          // Koios's quota is spent and a fallback is configured: the page must have moved to Blockfrost.
+          if (mode === "quota" && !route) {
+            if (!fallbackAsked) bad.push("no request went to the /blockfrost fallback");
+            if (!p.source.includes("Blockfrost (auto)")) bad.push(`the label reads "${p.source}", not Blockfrost (auto)`);
+          }
           // A phone viewport widens itself to fit overflowing content, so compare with the set width.
           const wide = Math.max(p.scrollWidth, p.width);
           if (wide > width + 1) bad.push(`page is ${wide}px wide on a ${width}px screen (${p.over.join(", ")})`);
@@ -208,7 +232,7 @@ async function main() {
     }
   }
   if (failures.length) throw new Error(`${failures.length} problem(s):\n${failures.join("\n")}`);
-  console.log(`smoke: passed, ${ROUTES.length} routes at ${WIDTHS.join(" and ")} px, chain reads ${MODES.join(" and ")}`);
+  console.log(`smoke: passed, ${ROUTES.length} routes at ${WIDTHS.join(" and ")} px, chain reads ${MODES.join(" and ")} (quota: Blockfrost fallback taken)`);
 }
 
 main().then(

@@ -2,53 +2,75 @@ import { BlockfrostProvider, KoiosProvider } from "@meshsdk/core";
 import type { IFetcher, ISubmitter } from "@meshsdk/core";
 
 export type ProviderKind = "koios" | "blockfrost";
-export type ProviderInfo = { kind: ProviderKind; provider: IFetcher & ISubmitter };
-export type ProviderEnv = { PROVIDER?: string; PROVIDER_KEY?: string; PROVIDER_URL?: string };
+export type Chain = IFetcher & ISubmitter;
+export type ProviderInfo = { kind: ProviderKind; provider: Chain };
 
-const STORE = "handoff.provider";
+// The page reaches both providers through its own dev/preview server, same-origin
+// (vite.config.ts). Koios sends no CORS header on POST responses; the Blockfrost
+// proxy adds the project id from frontend/.env on the server, so no key is ever
+// in the page.
+const origin = typeof location === "undefined" ? "http://localhost" : location.origin;
 
-export function providerKind(raw?: string): ProviderKind {
-  const v = (raw ?? "").trim().toLowerCase();
-  if (v === "" || v === "koios") return "koios";
-  if (v === "blockfrost") return "blockfrost";
-  throw new Error(`Unknown PROVIDER "${raw}": use koios or blockfrost`);
+/** Keyless Koios on preprod, through the /koios proxy. */
+export function koiosProvider(): Chain {
+  const p = new KoiosProvider(`${origin}/koios/api/v1`);
+  // Mesh sends "Bearer undefined" without a key; keyless Koios wants no header.
+  const h = (p as unknown as { _axiosInstance: { defaults: { headers: Record<string, unknown> & { common: Record<string, string> } } } })._axiosInstance.defaults.headers;
+  delete h.Authorization;
+  delete h.common.Authorization;
+  return steady(p, true);
 }
 
-type Inner = { _axiosInstance: { defaults: { headers: { common: Record<string, string> } } }; _network: string };
+type Inner = { _network: string };
 
-/** A base-URL Blockfrost provider sends no key and assumes mainnet; set both here. */
-function withProjectId(p: BlockfrostProvider, key: string): BlockfrostProvider {
-  const inner = p as unknown as Inner;
-  inner._axiosInstance.defaults.headers.common.project_id = key;
-  inner._network = "preprod";
-  return p;
+/** Blockfrost on preprod through the /blockfrost proxy; the server adds the key. */
+export function blockfrostProvider(): Chain {
+  const p = new BlockfrostProvider(`${origin}/blockfrost`);
+  // A base-URL Blockfrost provider assumes mainnet.
+  (p as unknown as Inner)._network = "preprod";
+  return steady(p, true);
 }
 
-// In the browser Koios is reached through the dev/preview server's /koios
-// proxy (vite.config.ts): Koios sends no CORS header on POST responses.
-const koiosBase = typeof location === "undefined" ? "" : `${location.origin}/koios/api/v1`;
+/** Koios could not answer: its free limit is spent, its proxy is missing, or it kept failing. */
+export const koiosDown = (p: unknown) => quotaHitAt(p) !== null || proxyMissing(p) || failedAt(p) !== null;
 
 /**
- * Koios works without a key. Blockfrost needs the user's own project id; an
- * optional base URL points it at another Blockfrost-style endpoint (for
- * example a Demeter host, where the key is sent as the project id).
+ * Reads from Koios. Once Koios reports its free limit used up, or fails after
+ * its retries, every call goes to Blockfrost instead (when the server has a
+ * Blockfrost key), and the call that failed is sent again there. The switch
+ * lasts for this page load. No one chooses: the page has no provider setting.
  */
-export function selectProvider(env: ProviderEnv): ProviderInfo {
-  const kind = providerKind(env.PROVIDER);
-  const key = (env.PROVIDER_KEY ?? "").trim();
-  const url = (env.PROVIDER_URL ?? "").trim().replace(/\/+$/, "");
-  if (kind === "blockfrost") {
-    if (!key) throw new Error("Blockfrost needs your project id (key)");
-    if (url) {
-      if (!/^https?:\/\//.test(url)) throw new Error("The Blockfrost base URL must start with http:// or https://");
-      return { kind, provider: steady(withProjectId(new BlockfrostProvider(url), key)) };
+export function failover(primary: Chain, fallback: Chain | null, onSwitch: (k: ProviderKind) => void = () => {}): ProviderInfo {
+  const info: ProviderInfo = { kind: "koios", provider: primary };
+  if (!fallback) return info;
+  const use = () => {
+    if (info.kind === "koios") {
+      info.kind = "blockfrost";
+      onSwitch("blockfrost");
     }
-    return { kind, provider: steady(new BlockfrostProvider(key)) };
-  }
-  return {
-    kind,
-    provider: koiosBase ? steady(withBearer(new KoiosProvider(koiosBase), key), true) : steady(key ? new KoiosProvider("preprod", key) : new KoiosProvider("preprod")),
   };
+  info.provider = new Proxy(primary as object, {
+    get(_t, prop) {
+      const active = (info.kind === "koios" ? primary : fallback) as unknown as Record<PropertyKey, unknown>;
+      const v = active[prop];
+      if (typeof v !== "function") return v;
+      return async (...args: unknown[]) => {
+        if (info.kind === "blockfrost") return (v as (...a: unknown[]) => unknown).apply(active, args);
+        let out: unknown;
+        try {
+          out = await (v as (...a: unknown[]) => unknown).apply(active, args);
+        } catch (e) {
+          if (!koiosDown(primary)) throw e;
+        }
+        // Mesh turns a failed address query into an empty list, so check the marks too.
+        if (!koiosDown(primary)) return out;
+        use();
+        const f = (fallback as unknown as Record<PropertyKey, (...a: unknown[]) => unknown>)[prop]!;
+        return f.apply(fallback, args);
+      };
+    },
+  }) as Chain;
+  return info;
 }
 
 /** Retry and pacing for every request a provider sends; `baseMs` is the first backoff. */
@@ -86,6 +108,10 @@ export const QUOTA_HOLD_MS = 60_000;
 /** When this provider last got a tier-limit answer, or null since its last success. */
 export const quotaHitAt = (p: unknown): number | null => (p as { [QUOTA]?: number } | null)?.[QUOTA] ?? null;
 
+const FAILED = Symbol("failed");
+/** When this provider last gave up on a request after its retries, or null since its last success. */
+export const failedAt = (p: unknown): number | null => (p as { [FAILED]?: number } | null)?.[FAILED] ?? null;
+
 const NO_PROXY = Symbol("no-proxy");
 /** True when the page's /koios proxy answered with a web page or not at all (a static host has none). */
 export const proxyMissing = (p: unknown): boolean => !!(p as { [NO_PROXY]?: boolean } | null)?.[NO_PROXY];
@@ -110,7 +136,7 @@ export function steady<P>(p: P, proxied = false): P {
     busy--;
     waiting.shift()?.();
   };
-  const mark = p as { [QUOTA]?: number; [NO_PROXY]?: boolean };
+  const mark = p as { [QUOTA]?: number; [NO_PROXY]?: boolean; [FAILED]?: number };
   ax.interceptors.request.use(async (c) => {
     const hit = mark[QUOTA];
     if (hit !== undefined && Date.now() - hit < QUOTA_HOLD_MS) throw { config: c, response: { status: 429, data: "Exceeded Tier Limit (not sent: the quota was used up moments ago)" } };
@@ -129,6 +155,7 @@ export function steady<P>(p: P, proxied = false): P {
       }
       delete mark[QUOTA];
       delete mark[NO_PROXY];
+      delete mark[FAILED];
       return r;
     },
     async (e: unknown) => {
@@ -140,7 +167,11 @@ export function steady<P>(p: P, proxied = false): P {
         mark[QUOTA] ??= Date.now();
         throw e;
       }
-      if (!c || !transient(err) || (c.__tries ?? 0) >= PACING.retries) throw e;
+      if (!c || !transient(err)) throw e;
+      if ((c.__tries ?? 0) >= PACING.retries) {
+        mark[FAILED] = Date.now();
+        throw e;
+      }
       c.__tries = (c.__tries ?? 0) + 1;
       const after = Number(err.response?.headers?.["retry-after"]);
       const ms = Number.isFinite(after) && after > 0 ? Math.min(after * 1000, 10_000) : PACING.baseMs * 2 ** (c.__tries - 1) * (0.75 + Math.random() * 0.5);
@@ -149,26 +180,4 @@ export function steady<P>(p: P, proxied = false): P {
     },
   );
   return p;
-}
-
-/** Sets the Koios key on a provider built from a base URL; keyless stays without one. */
-function withBearer(p: KoiosProvider, key: string): KoiosProvider {
-  const h = (p as unknown as { _axiosInstance: { defaults: { headers: { common: Record<string, string> } } } })._axiosInstance.defaults.headers.common;
-  if (key) h.Authorization = `Bearer ${key}`;
-  else delete h.Authorization;
-  return p;
-}
-
-/** The user's choice, kept in this browser's localStorage only. */
-export function loadSaved(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): ProviderEnv | null {
-  try {
-    const raw = storage?.getItem(STORE);
-    return raw ? (JSON.parse(raw) as ProviderEnv) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function save(env: ProviderEnv, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage) {
-  storage?.setItem(STORE, JSON.stringify(env));
 }

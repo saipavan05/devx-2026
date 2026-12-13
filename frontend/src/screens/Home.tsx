@@ -5,6 +5,7 @@ import type { RedTeamAttempt } from "../lib/logs";
 import { bpsPct, count, duration, explorerUrl, price, signed, tokenPer1000Ada, units, vaultStatus, when } from "../ui/format";
 import { changeRule, ONE_KEY_NOTE, oneKey, TUSD_SOURCE } from "../ui/copy";
 import { Icon } from "../ui/parts";
+import { Count, usePointerFx, useReveal } from "../ui/fx";
 import { Stamp, type Limits } from "../story/bits";
 import { CYCLE, TRADES_DAY } from "../story/record";
 import { Attacks, attackTitle, Attempt } from "./Attacks";
@@ -20,6 +21,8 @@ export const goTo = (id: string) => document.getElementById(id)?.scrollIntoView(
 export function Home({ live, focus, wallet, onConnect }: Props) {
   const [run, setRun] = useState<Run>("f2");
   const [attempt, setAttempt] = useState<RedTeamAttempt | null>(null);
+  useReveal("main");
+  usePointerFx();
 
   // Scroll again once the sections above have their content, so a fresh deep link lands.
   const ready = (live.data !== null || live.read.error !== null) && live.redTeam !== undefined && (live.cycle.cycle !== null || live.cycle.error !== null);
@@ -64,10 +67,37 @@ function Hero({ live }: { live: Live }) {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero-copy">
-        <h1 id="hero-title">A trading agent trades this vault. The Cardano script decides what it may do.</h1>
-        <p className="lede">
-          Depositors pool ADA and tUSD. The agent trades price gaps between Minswap, SundaeSwap and an order book. Every transaction it sends must pass the vault script's
-          limits, and the agent can move money out of the vault only in orders that pay back to it. On this demo one test key trades, can change the limits at once and is paid the fee.{" "}
+        <span className="eyebrow">Vault on Cardano preprod</span>
+        <h1 id="hero-title">
+          A trading agent trades this vault. <span className="h1-ink">The Cardano script decides what it may do.</span>
+        </h1>
+        <ol className="flow-strip" aria-label="How it works">
+          <li className="flow-pool">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <ellipse cx="20" cy="14" rx="10" ry="4" />
+              <path d="M10 14v6c0 2.2 4.5 4 10 4s10-1.8 10-4v-6M10 20v6c0 2.2 4.5 4 10 4s10-1.8 10-4v-6" />
+            </svg>
+            <b>Depositors pool ADA and tUSD</b>
+          </li>
+          <li className="flow-agent">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <circle cx="20" cy="20" r="5" />
+              <path d="M20 7v5M20 28v5M7 20h5M28 20h5" />
+            </svg>
+            <b>The agent proposes a trade</b>
+            <small>Minswap, SundaeSwap, order book</small>
+          </li>
+          <li className="flow-script">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M20 6l12 5v8c0 8-5.4 13-12 15-6.6-2-12-7-12-15v-8z" />
+              <path d="M14.5 20.5l4 4 7-8" />
+            </svg>
+            <b>The script checks, then settles</b>
+            <small>Pays out only to orders that pay back</small>
+          </li>
+        </ol>
+        <p className="lede lede-short">
+          On this demo one test key trades, can change the limits at once and is paid the fee.{" "}
           <strong className="lede-note">The agent is rule-based, built to take an AI model, and is not running now.</strong>
         </p>
 
@@ -79,7 +109,7 @@ function Hero({ live }: { live: Live }) {
             <li>
               <span className="res-num gain tnum">
                 <Stamp kind="ok">Accepted</Stamp>
-                {f2 ? <>{signed(f2.a)} ADA</> : <Wait live={live} />}
+                {f2 ? <><Count v={signed(f2.a)} /> ADA</> : <Wait live={live} />}
                 {f2 && f2.u !== 0n && <span className="res-also">{signed(f2.u)} tUSD</span>}
               </span>
               <span className="res-what">paired orders at SundaeSwap and Minswap V2, one trade</span>
@@ -90,7 +120,7 @@ function Hero({ live }: { live: Live }) {
             <li>
               <span className="res-num gain tnum">
                 <Stamp kind="ok">Accepted</Stamp>
-                {f1 !== null ? <>{signed(f1)} ADA</> : <Wait live={live} />}
+                {f1 !== null ? <><Count v={signed(f1)} /> ADA</> : <Wait live={live} />}
               </span>
               <span className="res-what">order-book arbitrage, in one transaction</span>
               <a className="res-link" href={explorerUrl("tx", CYCLE.arbitrage)} target="_blank" rel="noreferrer" aria-label="The arbitrage transaction on Cardanoscan">
@@ -100,7 +130,7 @@ function Hero({ live }: { live: Live }) {
             <li>
               <span className="res-num script tnum">
                 <Stamp kind="no">Refused</Stamp>
-                {refused !== null && tried !== null ? `${refused} of ${tried}` : rt === null ? "no report" : "…"}
+                {refused !== null && tried !== null ? <><Count v={String(refused)} /> of {tried}</> : rt === null ? "no report" : "…"}
               </span>
               <span className="res-what">attacks on the live vault, refused by its script</span>
               <a className="res-link" href="#break" onClick={(e) => (e.preventDefault(), goTo("break"))}>
@@ -170,7 +200,8 @@ function Wait({ live }: { live: Live }) {
 
 // --- What the agent cannot do --------------------------------------------------------
 
-type Rule = { id: string; say: ReactNode; now?: ReactNode; tests?: string[] };
+/** A rule card: a short name, the live limit, a one-line rule, the value now, and the full wording behind an expand. */
+type Rule = { id: string; tag: string; fig?: ReactNode; line: ReactNode; say: ReactNode; now?: ReactNode; tests?: string[] };
 
 /** "about 1%" of the vault, from base units. */
 const shareOf = (part: bigint, whole: bigint) => {
@@ -197,7 +228,8 @@ function CannotDo({ live, onAttempt }: { live: Live; onAttempt: (id: string) => 
   const v = live.data?.vault ?? null;
   return (
     <section className="block" id="limits" aria-labelledby="limits-title">
-      <div className="block-head">
+      <div className="block-head rules-head">
+        <span className="eyebrow">Enforced on chain</span>
         <h2 id="limits-title">What the agent cannot do</h2>
         {shown?.from === "file" ? (
           <p className="from-file" role="status">
@@ -209,7 +241,7 @@ function CannotDo({ live, onAttempt }: { live: Live; onAttempt: (id: string) => 
             </button>
           </p>
         ) : (
-          <p>Each limit is read live from the vault's on-chain settings and checked by the vault script on every transaction, whoever sends it.</p>
+          <p>Each limit is read live from the vault's on-chain settings. The vault script checks it on every transaction, whoever sends it.</p>
         )}
         {oneKey(live.deployment?.settings?.authKeyHash, shown?.s.agent, live.deployment?.settings?.applyDelay) && <p className="one-key">{ONE_KEY_NOTE}</p>}
         <p className="block-links">
@@ -234,10 +266,14 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
   const status = st ? vaultStatus({ paused: s.paused, pending: st.pending, windowEnd: st.window?.windowEnd ?? null, haltedUntil: st.haltedUntil, tradeAfter: st.tradeAfter }, live.now) : null;
   const lossShare = v ? shareOf(s.maxLossPerPeriod, v.lovelace) : null;
   const pending = v?.settings?.pending;
+  const applyDelay = live.deployment?.settings?.applyDelay;
 
   const rules: Rule[] = [
     {
       id: "loss",
+      tag: "Loss stop",
+      fig: <>{ada(s.maxLossPerPeriod)} <small>{perPeriod(s.periodMs)}</small></>,
+      line: <>Past this loss{lossShare && <> ({lossShare} of the vault's ADA)</>}, no more trades until the period ends.</>,
       say: (
         <>
           Once its losses pass <V>{ada(s.maxLossPerPeriod)}</V> {perPeriod(s.periodMs)}
@@ -249,6 +285,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "size",
+      tag: "Order size",
+      fig: <>{ada(s.maxLegLovelace)} <small>and</small> {units(s.maxLegToken, 0)} <small>tUSD</small></>,
+      line: <>The most it can have out in orders at once, in at most {s.maxLegsPerWindow.toString()} orders.</>,
       say: (
         <>
           It can have at most <V>{ada(s.maxLegLovelace)}</V> and <V>{units(s.maxLegToken, 0)} tUSD</V> out in orders at once, in at most {s.maxLegsPerWindow.toString()} orders.
@@ -262,6 +301,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "price",
+      tag: "Price band",
+      fig: <>{pct}</>,
+      line: <>Every order is priced within this of the venue's own pool.</>,
       say: (
         <>
           Every order must be priced within <V>{pct}</V> of what that venue's own pool pays for its size.
@@ -276,6 +318,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "pair",
+      tag: "Paired orders",
+      fig: <>{ada(s.minProfitLovelace)} <small>or</small> {units(s.minProfitToken, 1)} <small>tUSD</small></>,
+      line: <>If both fill, the vault loses nothing and gains at least this.</>,
       say: (
         <>
           Its two orders must be paired so that, if both fill, the vault loses nothing and gains at least <V>{ada(s.minProfitLovelace)}</V> or{" "}
@@ -288,6 +333,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "arb",
+      tag: "Arbitrage",
+      fig: <>{ada(s.minProfitLovelace)} <small>or</small> {units(s.minProfitToken, 1)} <small>tUSD</small></>,
+      line: <>Ends with no less of either asset, and at least this more.</>,
       say: (
         <>
           An order-book arbitrage must end with no less of either asset and at least <V>{ada(s.minProfitLovelace)}</V> or <V>{units(s.minProfitToken, 1)} tUSD</V> more.
@@ -297,12 +345,18 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "key",
+      tag: "Who may trade",
+      fig: <>Agent key</>,
+      line: <>Only at the approved venues, and only with ADA and tUSD.</>,
       say: <>Only the agent's key can trade, only at the approved venues, and only with ADA and tUSD.</>,
       now: v?.settings ? <>{v.settings.current.venues.length} venue scripts approved in Settings</> : undefined,
       tests: ["f1-stranger"],
     },
     {
       id: "time",
+      tag: "Time limits",
+      fig: <>{spoken(Number(s.maxWindowMs))}</>,
+      line: <>Orders expire within this. Then depositors get {spoken(Number(s.withdrawWindowMs))} to leave first.</>,
       say: (
         <>
           A trade's orders expire within <V>{spoken(Number(s.maxWindowMs))}</V>. After each trade, depositors get <V>{spoken(Number(s.withdrawWindowMs))}</V> in which the agent
@@ -313,6 +367,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "money",
+      tag: "Mid-trade",
+      fig: <>On hold</>,
+      line: <>Deposits and withdrawals wait while a trade is in progress.</>,
       say: <>Deposits and withdrawals wait while a trade is in progress, so nobody enters or leaves at a price that is about to change.</>,
       now: status ? (
         <>
@@ -323,6 +380,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "shares",
+      tag: "Deposits and shares",
+      fig: <>{ada(s.minDepositLovelace)} <small>min</small></>,
+      line: <>Shares outstanding stay at 0 or at least 1,000,000.</>,
       say: (
         <>
           Each deposit brings at least <V>{ada(s.minDepositLovelace)}</V>, and the shares outstanding stay at 0 or at least 1,000,000, so making one share worth 1,000 ADA would take about a billion ADA in the vault.
@@ -333,6 +393,9 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
     },
     {
       id: "change",
+      tag: "Changing limits",
+      fig: applyDelay === undefined ? <>On chain</> : applyDelay === 0 ? <>0 <small>delay</small></> : <>{duration(applyDelay)} <small>delay</small></>,
+      line: <>Only by an on-chain proposal{applyDelay === 0 ? ", which can apply at once" : ""}. A pause never stops withdrawals.</>,
       say: (
         <>
           {changeRule(live.deployment?.settings?.applyDelay, "these limits")} A pause stops trading and deposits; withdrawals stay open.
@@ -346,30 +409,48 @@ function RuleList({ s, live, onAttempt }: { s: Limits; live: Live; onAttempt: (i
 
   return (
     <>
-      <ol className="cannot">
+      <ol className="rule-grid">
         {rules.map((r) => {
           const tests = (r.tests ?? []).filter((t) => attempts.has(t));
           return (
-            <li key={r.id} className="cannot-item">
-              <p className="cannot-say">{r.say}</p>
-              {r.now && <p className="cannot-now tnum">{r.now}</p>}
-              {tests.length > 0 && (
-                <div className="cannot-test">
-                  <span className="refused-mark" aria-hidden="true" />
-                  <div>
-                    <p className="cannot-test-k">Tried on preprod, refused by the vault script:</p>
-                    <ul>
-                      {tests.map((t) => (
-                        <li key={t}>
-                          <button type="button" className="link-btn" onClick={() => onAttempt(t)} aria-haspopup="dialog">
-                            {attackTitle(attempts.get(t)!)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+            <li key={r.id} className="rule-card">
+              <span className="rule-tag">
+                <RuleIcon id={r.id} />
+                {r.tag}
+              </span>
+              {r.fig && <span className="rule-fig tnum">{r.fig}</span>}
+              <p className="rule-line">{r.line}</p>
+              {r.now && <p className="rule-now tnum">{r.now}</p>}
+              <details className="rule-more">
+                <summary>
+                  Detail<span className="sr-only">: {r.tag}</span>
+                  {tests.length > 0 && (
+                    <span className="rule-refused">
+                      <b className="tnum">{tests.length}</b> refused on preprod
+                    </span>
+                  )}
+                </summary>
+                <div className="rule-pop">
+                  <p className="rule-say">{r.say}</p>
+                  {tests.length > 0 && (
+                    <div className="cannot-test">
+                      <span className="refused-mark" aria-hidden="true" />
+                      <div>
+                        <p className="cannot-test-k">Tried on preprod, refused by the vault script:</p>
+                        <ul>
+                          {tests.map((t) => (
+                            <li key={t}>
+                              <button type="button" className="link-btn" onClick={() => onAttempt(t)} aria-haspopup="dialog">
+                                {attackTitle(attempts.get(t)!)}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+              </details>
             </li>
           );
         })}
@@ -394,11 +475,16 @@ function IfYouDeposit({ live }: { live: Live }) {
   return (
     <section className="block dep-qa" id="if-you-deposit" aria-labelledby="dep-title">
       <div className="block-head">
+        <span className="eyebrow">Risks, fees, exits</span>
         <h2 id="dep-title">If you deposit</h2>
       </div>
       <div className="qa-grid">
         <article>
+          <QaIcon d="M12 3l8 3.5v5.5c0 5-3.6 8.2-8 9.5-4.4-1.3-8-4.5-8-9.5V6.5zM8.5 12.5l2.5 2.5 4.5-5" />
           <h3>Is my money safe?</h3>
+          <p className="qa-line">A trade cannot pay the agent: its orders pay back into the vault.</p>
+          <details className="qa-more">
+            <summary>Detail</summary>
           <p>
             A trade cannot pay the agent. Its trades can only be orders at Minswap and SundaeSwap that pay back into the vault
             {l && (
@@ -415,13 +501,14 @@ function IfYouDeposit({ live }: { live: Live }) {
               </>
             )}
           </p>
+          </details>
           <p className="caveat">
-            Not covered: the agent can still trade badly within these limits. The limits bound what the agent's trades can do. On this demo the same test key trades, can
-            change the limits at once (see What can the operator do?) and is paid the {l ? bpsPct(l.mgmtFeeBps) + " " : ""}fee, so today you also rely on that key. The
-            limits do not promise profit.
+            Not covered: bad trades within the limits. On this demo one test key trades, can change the limits at once and is paid the{" "}
+            {l ? bpsPct(l.mgmtFeeBps) + " " : ""}fee, so you also rely on that key. No profit is promised.
           </p>
         </article>
         <article>
+          <QaIcon d="M4 19h16M6 15l4-4 3 3 5-6" />
           <h3>What has it earned?</h3>
           {all ? (
             <p>
@@ -431,16 +518,23 @@ function IfYouDeposit({ live }: { live: Live }) {
           ) : (
             <p className="quiet">The two trades' result shows once their transactions are read.</p>
           )}
-          <p>
-            Both gains come from a market the team set up: the team seeded the two pools, and its own market simulator, run from a wallet the operator funded, posted the two
-            orders the arbitrage took. They show the script at work, not a return.
-          </p>
+          <p className="caveat">Both gains come from a market the team set up. They show the script at work, not a return.</p>
+          <details className="qa-more">
+            <summary>Detail</summary>
+            <p>
+              The team seeded the two pools, and its own market simulator, run from a wallet the operator funded, posted the two orders the arbitrage took.
+            </p>
+          </details>
           <p className="caveat">
             {l ? <>Management fee {bpsPct(l.mgmtFeeBps)} a year, paid to the operator as new shares. No performance fee. </> : null}tUSD is a preprod test token.
           </p>
         </article>
         <article>
+          <QaIcon d="M4 9h13l-3.5-3.5M20 15H7l3.5 3.5" />
           <h3>How do I get in and out?</h3>
+          <p className="qa-line">Deposit ADA with tUSD for shares; withdraw any time no trade is in progress.</p>
+          <details className="qa-more">
+            <summary>Detail</summary>
           <p>
             Deposit {l ? <>at least <V>{units(l.minDepositLovelace, 0)} ADA</V></> : "ADA"} together with tUSD in the vault's current mix
             {per1000 !== null && (
@@ -464,6 +558,7 @@ function IfYouDeposit({ live }: { live: Live }) {
               </>
             )}
           </p>
+          </details>
           <div className="qa-actions">
             <a className="btn btn-primary" href="#deposit">
               Deposit
@@ -474,11 +569,17 @@ function IfYouDeposit({ live }: { live: Live }) {
           </div>
         </article>
         <article>
+          <QaIcon d="M9 15a4 4 0 1 1 0-.01M12 12l7-7M16 8l2 2" />
           <h3>What can the operator do?</h3>
+          <p className="qa-line">Pause trading and deposits; withdrawals stay open.</p>
+          <p className="caveat">Depositors rely on the operator not to change the limits against them.</p>
+          <details className="qa-more">
+            <summary>Detail</summary>
           <p>
             Pause trading and deposits; withdrawals stay open during a pause. {changeRule(live.deployment?.settings?.applyDelay, "the limits")} The limits include which key
             and which venues may trade, so on this deployment depositors rely on the operator not to change them against their interest.
           </p>
+          </details>
           {l && <p className="caveat">The {bpsPct(l.mgmtFeeBps)} yearly fee is paid to the operator as new shares, which dilutes every holder by that much a year.</p>}
         </article>
       </div>
@@ -500,29 +601,34 @@ function ProofCards({ live }: { live: Live }) {
       fig: v ? `${units(v.lovelace, 2)} ADA` : reading(!!live.read.error),
       also: v ? `and ${units(v.token, 2)} tUSD in the vault now` : "in the vault now",
       d: "Read from preprod. Live instruments shows the limits and each pool's price band.",
+      count: !!v,
     },
     {
       href: "#proof/txs",
       fig: c ? `${signed(c.vault.afterF1.lovelace - c.vault.beforeF2.lovelace)} ADA` : reading(!!live.cycle.error),
       also: c ? `and ${signed(c.vault.afterF1.token - c.vault.beforeF2.token)} tUSD from the two trades` : "from the two trades",
       d: "Every transaction lists them, each linked to Cardanoscan.",
+      count: !!c,
     },
     {
       href: "#proof/red-team",
       fig: rt ? `${rt.report.attempts.length} of ${rt.report.attempts.length + rt.extras.notRefused.length}` : reading(rt === null),
       also: rt ? `attacks refused, ${rt.extras.notRefused.length === 0 ? "none" : rt.extras.notRefused.length} got through` : "attacks refused",
       d: "The red-team report holds each one with the script path that failed.",
+      count: !!rt,
     },
     {
       href: "#proof/log",
       fig: last ? last[0] : reading(!!live.cycle.error),
       also: last ? `${last[1]}, the agent's last decision` : "the agent's last decision",
       d: "The agent log gives every decision with its reasons.",
+      count: false,
     },
   ];
   return (
     <section className="block" id="proof-cards" aria-labelledby="proof-title">
       <div className="block-head">
+        <span className="eyebrow">Evidence</span>
         <h2 id="proof-title">Show the proof</h2>
         <p>Four figures from this page, each with the record that backs it.</p>
       </div>
@@ -531,7 +637,7 @@ function ProofCards({ live }: { live: Live }) {
           <li key={x.href}>
             <a className="tile" href={x.href}>
               <span className="tile-fig tnum">
-                {x.fig}
+                {x.count ? <Count v={x.fig} /> : x.fig}
                 <span className="tile-also">{x.also}</span>
               </span>
               <span className="tile-d">{x.d}</span>
@@ -559,6 +665,7 @@ function CheckIndex({ live }: { live: Live }) {
   return (
     <section className="block check" id="check" aria-labelledby="check-title">
       <div className="block-head">
+        <span className="eyebrow">Proof page</span>
         <h2 id="check-title">Check every claim</h2>
         <p>The full Proof page, one line per tab.</p>
       </div>
@@ -573,5 +680,38 @@ function CheckIndex({ live }: { live: Live }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** A small line icon for each rule card, in the script's blue. */
+const RULE_ICONS: Record<string, string> = {
+  loss: "M3 5l5 6 3-3 6 7M13 15h4v-4",
+  size: "M4 16V8M9 16V4M14 16v-6",
+  price: "M3 7h14M3 13h14M7 4v12",
+  pair: "M5 10a3 3 0 1 0 0 .01M15 10a3 3 0 1 0 0 .01M8 10h4",
+  arb: "M4 7h11l-3-3M16 13H5l3 3",
+  key: "M7 13a3 3 0 1 1 0-.01M9.5 11.5L16 5M13 8l2 2",
+  time: "M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0-12M10 7v3l2 2",
+  money: "M3 6h14v8H3zM10 10h.01M6 10h.01M14 10h.01",
+  shares: "M10 3a7 7 0 1 0 7 7h-7z",
+  change: "M5 4v12M15 4v12M3 8h4M13 12h4",
+};
+
+function RuleIcon({ id }: { id: string }) {
+  const d = RULE_ICONS[id];
+  if (!d) return null;
+  return (
+    <svg className="rule-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** The icon that leads an If-you-deposit tile. */
+function QaIcon({ d }: { d: string }) {
+  return (
+    <svg className="qa-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }

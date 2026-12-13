@@ -187,8 +187,9 @@ limitations page).
 ## The frontend
 
 The frontend (`frontend/`, Vite and React) reads the deployed vault from
-preprod. Its first screen shows the live vault and a replay of the agent's
-preprod run. Other pages set out what the agent cannot do, let a visitor try
+preprod through Koios, with no key needed, and switches to Blockfrost by
+itself if Koios's free limit runs out and a Blockfrost key is configured. Its first screen shows the live vault and a
+replay of the agent's preprod run. Other pages set out what the agent cannot do, let a visitor try
 to break the vault, and link each claim to its proof on chain.
 
 A deposit needs tUSD as well as ADA, in the vault's current ratio. tUSD is
@@ -216,12 +217,14 @@ named in Settings.
 
 **Providers.**
 
-- *Frontend.* Copy `frontend/.env.example` to `frontend/.env`. The default
-  provider is Koios, which needs no key. To use Blockfrost, set
-  `PROVIDER=blockfrost` and `PROVIDER_KEY` to a preprod project id;
-  `PROVIDER_URL` accepts another Blockfrost-style base URL, such as a Demeter
-  endpoint. Vite puts these values into the browser bundle, so use a key you
-  are content to expose.
+- *Frontend.* The page reads from Koios and needs no key; it offers no
+  provider choice. When Koios's free limit is used up, or Koios fails, it
+  switches to Blockfrost automatically if `frontend/.env` sets
+  `BLOCKFROST_KEY` (a preprod project id; `BLOCKFROST_URL` optionally names
+  another Blockfrost-style endpoint, such as Demeter). The key stays on the
+  dev or preview server, whose `/blockfrost` proxy adds it to each request;
+  it is never put in the browser bundle. A small "Data:" label in the corner
+  shows which source is in use.
 - *Off-chain (deploy, agent, red team).* Set `DEMETER_BLOCKFROST_URL` and
   `DEMETER_BLOCKFROST_KEY` in `off-chain/.env` to use Demeter's
   Blockfrost-compatible API; with them blank the scripts use public Koios.

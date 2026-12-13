@@ -3,14 +3,13 @@ import { AnimatePresence, MotionConfig } from "motion/react";
 import type { BrowserWallet } from "@meshsdk/core";
 import { DEPLOYMENT_URL, PRODUCT_NAME } from "./config";
 import { loadDeployment, type Deployment } from "./lib/deployment";
-import { loadSaved, proxyMissing, quotaHitAt, selectProvider, type ProviderEnv, type ProviderInfo } from "./lib/provider";
+import { blockfrostProvider, failover, koiosProvider, proxyMissing, quotaHitAt, type ProviderKind } from "./lib/provider";
 import { parseRedTeam, type RedTeamReport } from "./lib/logs";
 import { errorText, loadVault, READ_TIMEOUT_MS, withTimeout, type VaultView } from "./chain/read";
 import { Home } from "./screens/Home";
 import { Proof, PROOF, type ProofId } from "./screens/Proof";
 import { MoneySheet } from "./screens/MoneySheet";
 import { WalletButton } from "./screens/WalletButton";
-import { ProviderSettings } from "./screens/ProviderSettings";
 import { DeploymentLoader } from "./screens/DeploymentLoader";
 import { useUnitTests, type UnitTests } from "./screens/Attacks";
 import { deploymentExtras, NO_EXTRAS, redTeamExtras, type DeploymentExtras, type RedTeamExtras } from "./ui/sources";
@@ -92,8 +91,7 @@ export function App() {
   const [settled, setSettled] = useState(false);
   const [cycleTry, setCycleTry] = useState(0);
   const [wallet, setWallet] = useState<Connected | null>(null);
-  const [menuAt, setMenuAt] = useState(0);
-  const [providerEnv, setProviderEnv] = useState<ProviderEnv>(() => loadSaved() ?? (import.meta.env as unknown as ProviderEnv));
+  const [source, setSource] = useState<ProviderKind>("koios");
   const tests = useUnitTests();
   const now = useNow();
   // Where the page was when the money sheet opened over it.
@@ -113,13 +111,11 @@ export function App() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
 
-  const providerInfo = useMemo<{ kind: ProviderInfo["kind"] | null; provider: ProviderInfo["provider"] | null; error: string | null }>(() => {
-    try {
-      return { ...selectProvider(providerEnv), error: null };
-    } catch (e) {
-      return { kind: null, provider: null, error: errorText(e) };
-    }
-  }, [providerEnv]);
+  // Koios first; Blockfrost takes over by itself when Koios's free limit is spent or it fails.
+  const providerInfo = useMemo(() => {
+    const koios = koiosProvider();
+    return { koios, ...failover(koios, __HAS_BLOCKFROST__ ? blockfrostProvider() : null, setSource) };
+  }, []);
 
   useEffect(() => {
     loadDeployment(import.meta.env).then(setDeployment);
@@ -202,19 +198,19 @@ export function App() {
   const live: Live = { deployment: deployment ?? null, extras, data, read, pools, cycle, redTeam, tests, limits, now, retry };
   const page = route.at === "money" ? lastPage.current : route;
 
-  const keyed = !!(providerEnv.PROVIDER_KEY ?? "").trim();
+  // A notice only when no source can answer: Koios is down and there is no fallback, or the fallback failed too.
   const notice =
-    providerInfo.kind === "koios" && read.error && proxyMissing(providerInfo.provider)
-      ? "noproxy"
-      : providerInfo.kind === "koios" && quotaHitAt(providerInfo.provider) !== null
-        ? keyed
-          ? "quota-key"
-          : "quota"
-        : null;
+    source === "blockfrost"
+      ? read.error
+        ? "both"
+        : null
+      : read.error && proxyMissing(providerInfo.koios)
+        ? "noproxy"
+        : quotaHitAt(providerInfo.koios) !== null
+          ? "quota"
+          : null;
 
-  const chainState = providerInfo.error
-    ? { tone: "bad" as const, text: "No provider" }
-    : read.error
+  const chainState = read.error
       ? { tone: "bad" as const, text: "Read failed" }
       : read.updatedAt
         ? { tone: "ok" as const, text: `Read ${duration(now - read.updatedAt)} ago` }
@@ -267,21 +263,20 @@ export function App() {
                 <Lamp tone={chainState.tone} live={read.loading} />
                 <span className="tnum fresh-text">{read.loading ? "Reading" : chainState.text}</span>
               </button>
-              {/* On a phone the provider chip shows only when a read failed; the banners also open its menu. */}
-              <span className={`bar-prov${chainState.tone === "bad" || notice ? " is-bad" : ""}`}>
-                <ProviderSettings env={providerEnv} kind={providerInfo.kind} onChange={setProviderEnv} openAt={menuAt} />
-              </span>
               <WalletButton connected={wallet} onConnect={setWallet} onDisconnect={() => setWallet(null)} />
             </div>
           </div>
         </header>
 
-        {(notice === "quota" || notice === "quota-key") && (
+        {notice === "quota" && (
           <div className="banner banner-bad" role="status">
-            {notice === "quota" ? "Koios's free limit is used up for your network; add a Koios key in the provider menu." : "Koios's limit for this key is used up; try again later or use another key."}{" "}
-            <button type="button" className="link-btn" onClick={() => setMenuAt(Date.now())}>
-              Open the provider menu
-            </button>
+            Koios's free limit is used up for your network, and this server has no fallback. A Blockfrost key in <code>frontend/.env</code> (<code>BLOCKFROST_KEY</code>) lets
+            the page switch to Blockfrost by itself.
+          </div>
+        )}
+        {notice === "both" && (
+          <div className="banner banner-bad" role="status">
+            Koios could not be read just now (its free limit may be used up), and the Blockfrost fallback could not read the chain either. Try again later.
           </div>
         )}
         {notice === "noproxy" && (
@@ -297,11 +292,6 @@ export function App() {
         )}
 
         <main className="main" id="main" tabIndex={-1}>
-          {providerInfo.error && (
-            <State kind="error" title="The chain provider is not set up">
-              {providerInfo.error}. Open the provider menu at the top to use Koios.
-            </State>
-          )}
           {deployment === null && (
             <State kind="empty" title="No deployment loaded">
               <p>This page reads a live vault named by a deployment file. Load <code>deployments/preprod.json</code> from a URL or from disk.</p>
@@ -320,13 +310,20 @@ export function App() {
 
         <footer className="foot">
           <p>
-            Every figure here is read from Cardano preprod through the chain provider, or from this deployment's files, and says which. The vault script, not this page or the
+            Every figure here is read from Cardano preprod through Koios (or Blockfrost, if Koios's free limit is reached), or from this deployment's files, and says which. The vault script, not this page or the
             agent, enforces the limits.
           </p>
         </footer>
       </div>
 
       {page.at === "home" && route.at !== "money" && <Dock />}
+
+      <p className="data-src" tabIndex={0} aria-describedby="data-src-tip">
+        Data: {source === "koios" ? "Koios" : "Blockfrost (auto)"}
+        <span role="tooltip" id="data-src-tip" className="data-src-tip">
+          Reads from Koios. If Koios's free limit is reached, it switches to Blockfrost automatically.
+        </span>
+      </p>
 
       <AnimatePresence>
         {route.at === "money" && (
@@ -335,7 +332,7 @@ export function App() {
             mode={route.mode}
             live={live}
             wallet={wallet}
-            provider={providerInfo.provider && providerInfo.kind ? { kind: providerInfo.kind, provider: providerInfo.provider } : null}
+            provider={providerInfo}
             onDone={refresh}
             onConnect={setWallet}
             onClose={closeSheet}
